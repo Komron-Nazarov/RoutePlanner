@@ -2,6 +2,7 @@ struct RoutePlan: Sendable {
     let naive: Route
     let nearestNeighbor: Route
     let twoOpt: Route
+    let serpentine: Route
     // Missing when the order is too big to try every sequence.
     let bruteForce: BruteForceResult?
 
@@ -41,6 +42,7 @@ struct RouteOptimizer: Sendable {
             naive: route(through: naiveStops),
             nearestNeighbor: route(through: nearest),
             twoOpt: route(through: twoOptStops(from: nearest)),
+            serpentine: SerpentineRoute(order: order).route(),
             bruteForce: bruteForce()
         )
     }
@@ -120,7 +122,7 @@ struct RouteOptimizer: Sendable {
         return BruteForceResult(route: route(through: best), checkedCount: checkedCount)
     }
 
-    private func route(through stops: [Int]) -> Route {
+    func route(through stops: [Int]) -> Route {
         let tour = [0] + stops + [0]
         return Route(
             items: stops.map { order.items[$0 - 1] },
