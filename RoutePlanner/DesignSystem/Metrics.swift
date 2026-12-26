@@ -48,9 +48,40 @@ enum Metrics {
     static let planAheadOpacity = 0.5
 }
 
+// Line widths are fractions of the scene unit, half the width of a cell on screen.
+enum SceneMetrics {
+    static let routeHalo = 0.75
+    static let routeLine = 0.28
+    static let previousLine = 0.12
+    static let hiddenLine = 0.08
+    static let arrow = 0.17
+    static let arrowLine = 0.1
+    static let dash: [Double] = [0.5, 0.4]
+    static let markingDash: [Double] = [0.6, 0.4]
+    static let gridLine = 0.06
+    static let markingLine = 0.09
+    static let shadowBlur = 0.25
+
+    static let badge = 1.5
+    static let badgeHeight = 3.6
+    static let plateHeight = 0.5
+    static let plateWidth = 0.7
+
+    static let haloOpacity = 0.18
+    static let hiddenOpacity = 0.45
+    static let fadedOpacity = 0.12
+
+    static let closeUpZoom = 2.6
+    static let closeUpHeight = 1.7
+    static let closeUpBadge = 0.9
+    static let maximumZoom = 3.0
+    static let doubleTapZoom = 2.0
+}
+
 enum Motion {
     static let splashDuration = Duration.milliseconds(800)
     static let screen = Animation.easeInOut(duration: 0.35)
     static let press = Animation.easeOut(duration: 0.15)
+    static let camera = Animation.easeInOut(duration: 0.8)
     static let routeDrawing = Animation.easeInOut(duration: 1.2)
 }
