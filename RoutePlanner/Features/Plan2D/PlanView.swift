@@ -25,7 +25,7 @@ struct PlanView: View {
         }
         .aspectRatio(PlanLayout.aspectRatio, contentMode: .fit)
         .accessibilityElement()
-        .accessibilityLabel(accessibilitySummary)
+        .accessibilityLabel(route.spokenSummary(of: "План склада, вид сверху"))
     }
 
     @ViewBuilder
@@ -71,13 +71,6 @@ struct PlanView: View {
             )
             .position(layout.center(of: item.product.address.cell))
         }
-    }
-
-    private var accessibilitySummary: String {
-        let stops = route.items.enumerated()
-            .map { "\($0.offset + 1): \($0.element.product.address)" }
-            .joined(separator: ", ")
-        return "План склада, вид сверху. Порядок обхода: \(stops)"
     }
 }
 

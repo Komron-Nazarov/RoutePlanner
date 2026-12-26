@@ -1,3 +1,12 @@
+extension Route {
+    func spokenSummary(of picture: String) -> String {
+        let stops = items.enumerated()
+            .map { "\($0.offset + 1): \($0.element.product.address)" }
+            .joined(separator: ", ")
+        return "\(picture). Порядок обхода: \(stops)"
+    }
+}
+
 enum PickText {
     static func direction(to item: OrderItem, leg: Leg, warehouse: Warehouse) -> String {
         let rack = item.product.address.rack.rawValue
