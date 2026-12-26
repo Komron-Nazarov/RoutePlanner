@@ -24,6 +24,9 @@ struct SettingsScreen: View {
                 Picker("Тема", selection: $settings.theme) {
                     ForEach(AppTheme.allCases, id: \.self) { Text($0.title) }
                 }
+                Picker("Вид по умолчанию", selection: $settings.defaultView) {
+                    ForEach(WarehouseViewMode.allCases, id: \.self) { Text($0.title) }
+                }
                 Toggle("Анимация маршрута", isOn: $settings.animatesRoute)
                     .tint(Theme.collected)
             }
@@ -65,6 +68,7 @@ struct SettingsScreen: View {
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle("Настройки")
+        .onChange(of: settings.defaultView) { viewModel.viewMode = settings.defaultView }
     }
 
     // The system header gray is too light on this background.

@@ -20,6 +20,17 @@ enum AppTheme: String, CaseIterable {
     }
 }
 
+enum WarehouseViewMode: String, CaseIterable {
+    case scene, plan
+
+    var title: String {
+        switch self {
+        case .scene: "3D"
+        case .plan: "2D"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class AppSettings {
@@ -30,6 +41,7 @@ final class AppSettings {
     var speed: Double { didSet { defaults.set(speed, forKey: Key.speed) } }
     var algorithm: RouteAlgorithm { didSet { defaults.set(algorithm.rawValue, forKey: Key.algorithm) } }
     var theme: AppTheme { didSet { defaults.set(theme.rawValue, forKey: Key.theme) } }
+    var defaultView: WarehouseViewMode { didSet { defaults.set(defaultView.rawValue, forKey: Key.defaultView) } }
     var animatesRoute: Bool { didSet { defaults.set(animatesRoute, forKey: Key.animatesRoute) } }
     var hasSeenOnboarding: Bool { didSet { defaults.set(hasSeenOnboarding, forKey: Key.hasSeenOnboarding) } }
 
@@ -43,6 +55,7 @@ final class AppSettings {
         self.speed = Self.speeds.contains(speed) ? speed : 1.2
         algorithm = defaults.string(forKey: Key.algorithm).flatMap(RouteAlgorithm.init) ?? .twoOpt
         theme = defaults.string(forKey: Key.theme).flatMap(AppTheme.init) ?? .system
+        defaultView = defaults.string(forKey: Key.defaultView).flatMap(WarehouseViewMode.init) ?? .scene
         animatesRoute = defaults.object(forKey: Key.animatesRoute) as? Bool ?? true
         hasSeenOnboarding = defaults.bool(forKey: Key.hasSeenOnboarding)
     }
@@ -52,6 +65,7 @@ final class AppSettings {
         static let speed = "speed"
         static let algorithm = "algorithm"
         static let theme = "theme"
+        static let defaultView = "defaultView"
         static let animatesRoute = "animatesRoute"
         static let hasSeenOnboarding = "hasSeenOnboarding"
     }

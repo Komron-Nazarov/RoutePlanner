@@ -15,15 +15,8 @@ struct WarehouseScreen: View {
             ScrollView {
                 if let route = viewModel.route, let naiveRoute = viewModel.naiveRoute {
                     VStack(spacing: Metrics.spacingL) {
-                        PlanView(
-                            route: route,
-                            previousRoute: showsOptimal ? naiveRoute : nil,
-                            isOptimal: showsOptimal,
-                            isAnimated: viewModel.settings.animatesRoute,
-                            currentStep: viewModel.isPicking ? viewModel.currentStep : nil,
-                            status: viewModel.status
-                        )
-                        .card()
+                        viewPicker
+                        picture(of: route, naiveRoute: naiveRoute)
                         summary(naiveRoute: naiveRoute)
                     }
                     .padding(.horizontal, Metrics.spacingL)
@@ -42,6 +35,40 @@ struct WarehouseScreen: View {
     }
 
     private var showsOptimal: Bool { viewModel.usesOptimalOrder || viewModel.isPicking }
+
+    private var viewPicker: some View {
+        Picker("Вид склада", selection: Bindable(viewModel).viewMode) {
+            ForEach(WarehouseViewMode.allCases, id: \.self) { Text($0.title) }
+        }
+        .pickerStyle(.segmented)
+    }
+
+    @ViewBuilder
+    private func picture(of route: Route, naiveRoute: Route) -> some View {
+        let previousRoute = showsOptimal ? naiveRoute : nil
+        let currentStep = viewModel.isPicking ? viewModel.currentStep : nil
+        switch viewModel.viewMode {
+        case .scene:
+            InteractiveScene(
+                route: route,
+                previousRoute: previousRoute,
+                isOptimal: showsOptimal,
+                isAnimated: viewModel.settings.animatesRoute,
+                currentStep: currentStep,
+                status: viewModel.status
+            )
+        case .plan:
+            PlanView(
+                route: route,
+                previousRoute: previousRoute,
+                isOptimal: showsOptimal,
+                isAnimated: viewModel.settings.animatesRoute,
+                currentStep: currentStep,
+                status: viewModel.status
+            )
+            .card()
+        }
+    }
 
     @ViewBuilder
     private func summary(naiveRoute: Route) -> some View {

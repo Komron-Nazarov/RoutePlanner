@@ -10,7 +10,7 @@ struct PickingScreen: View {
         ScrollView {
             if let route = viewModel.route, let item = viewModel.currentItem, let leg = viewModel.currentLeg {
                 VStack(spacing: Metrics.spacingM) {
-                    plan(route)
+                    picture(route)
                     VStack(alignment: .leading, spacing: Metrics.spacingM) {
                         cell(item)
                         Text(PickText.direction(to: item, leg: leg, warehouse: viewModel.warehouse))
@@ -55,17 +55,31 @@ struct PickingScreen: View {
         return "Шаг \(viewModel.currentStep + 1) из \(route.items.count)"
     }
 
-    private func plan(_ route: Route) -> some View {
+    // The camera is fixed here: no zoom or turn, a tap opens the plan.
+    private func picture(_ route: Route) -> some View {
         Button {
             path.append(.plan)
         } label: {
-            PlanView(route: route, currentStep: viewModel.currentStep, status: viewModel.status)
+            switch viewModel.viewMode {
+            case .scene:
+                WarehouseScene(
+                    route: route,
+                    currentStep: viewModel.currentStep,
+                    status: viewModel.status,
+                    camera: .closeUp
+                )
                 .containerRelativeFrame(.vertical) { height, _ in height * Metrics.pickingPlanShare }
-                .frame(maxWidth: .infinity)
-                .card()
+                .contentShape(.rect)
+                .clipShape(.rect(cornerRadius: Metrics.radiusL))
+            case .plan:
+                PlanView(route: route, currentStep: viewModel.currentStep, status: viewModel.status)
+                    .containerRelativeFrame(.vertical) { height, _ in height * Metrics.pickingPlanShare }
+                    .frame(maxWidth: .infinity)
+                    .card()
+            }
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Открывает план на весь экран")
+        .accessibilityHint("Открывает 2D-план")
     }
 
     private func cell(_ item: OrderItem) -> some View {

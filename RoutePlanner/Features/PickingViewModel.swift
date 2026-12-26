@@ -8,6 +8,7 @@ enum StepStatus: Sendable {
 @Observable
 final class PickingViewModel {
     let settings: AppSettings
+    var viewMode: WarehouseViewMode
 
     private(set) var order: Order
     private(set) var plan: RoutePlan?
@@ -21,6 +22,7 @@ final class PickingViewModel {
 
     init(settings: AppSettings, order: Order = .sample) {
         self.settings = settings
+        viewMode = settings.defaultView
         self.order = order
     }
 

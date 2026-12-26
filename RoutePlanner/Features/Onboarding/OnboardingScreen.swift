@@ -28,7 +28,8 @@ struct OnboardingScreen: View {
                         + "Сразу видно, сколько метров сборщик сэкономит."
                 ) {
                     if let route = viewModel.plan?.twoOpt {
-                        PlanView(route: route).card()
+                        WarehouseScene(route: route)
+                            .aspectRatio(IsoProjection.aspectRatio, contentMode: .fit)
                     }
                 }
                 .tag(0)
