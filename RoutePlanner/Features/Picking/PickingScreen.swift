@@ -7,10 +7,15 @@ struct PickingScreen: View {
     @ScaledMetric(relativeTo: .largeTitle) private var addressSize = Typography.cellAddressSize
 
     var body: some View {
-        ScrollView {
+        Group {
             if let route = viewModel.route, let item = viewModel.currentItem, let leg = viewModel.currentLeg {
-                VStack(spacing: Metrics.spacingM) {
+                PanelLayout {
                     picture(route)
+                        .pictureFrame()
+                        .overlay(alignment: .bottomLeading) {
+                            if viewModel.canUndo { undoButton }
+                        }
+                } panel: {
                     VStack(alignment: .leading, spacing: Metrics.spacingM) {
                         cell(item)
                         Text(PickText.direction(to: item, leg: leg, warehouse: viewModel.warehouse))
@@ -20,18 +25,18 @@ struct PickingScreen: View {
                         product(item)
                         progress(route, leg)
                     }
-                    .card()
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(
                         PickText.spokenStep(viewModel.currentStep + 1, of: route.items.count, item: item)
                     )
                     .accessibilityValue(PickText.direction(to: item, leg: leg, warehouse: viewModel.warehouse))
+                } actions: {
+                    actions
                 }
-                .padding(.horizontal, Metrics.spacingL)
-                .readableWidth()
+            } else {
+                Color.clear.screenBackground()
             }
         }
-        .screenBackground()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
@@ -39,12 +44,27 @@ struct PickingScreen: View {
             ToolbarItem(placement: .topBarLeading) {
                 Button("Выйти из сборки", systemImage: "xmark") { path = [] }
             }
+            ToolbarItem(placement: .principal) {
+                Text(title)
+                    .font(Typography.headline)
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(.horizontal, Metrics.spacingL)
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .background(Theme.surface, in: .capsule)
+                    .accessibilityAddTraits(.isHeader)
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button("Список товаров", systemImage: "list.bullet") { path.append(.order) }
             }
         }
-        .bottomActions { actions }
         .sensoryFeedback(.impact(weight: .light), trigger: viewModel.currentStep)
+        .onChange(of: viewModel.currentStep) {
+            // Focus stays on the button, so the next cell has to be read out.
+            guard let route = viewModel.route, let item = viewModel.currentItem else { return }
+            AccessibilityNotification.Announcement(
+                PickText.spokenStep(viewModel.currentStep + 1, of: route.items.count, item: item)
+            ).post()
+        }
         .onChange(of: viewModel.isPicking) { _, isPicking in
             if !isPicking { path = [.result] }
         }
@@ -68,18 +88,38 @@ struct PickingScreen: View {
                     status: viewModel.status,
                     camera: .closeUp
                 )
-                .containerRelativeFrame(.vertical) { height, _ in height * Metrics.pickingPlanShare }
                 .contentShape(.rect)
-                .clipShape(.rect(cornerRadius: Metrics.radiusL))
+                .clipped()
+                .overlay(alignment: .top) {
+                    // Keeps the clock and the toolbar readable over the racks.
+                    LinearGradient(colors: [Theme.background, Theme.background.opacity(0)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Metrics.topFade)
+                }
+                .ignoresSafeArea(edges: .top)
             case .plan:
                 PlanView(route: route, currentStep: viewModel.currentStep, status: viewModel.status)
-                    .containerRelativeFrame(.vertical) { height, _ in height * Metrics.pickingPlanShare }
                     .frame(maxWidth: .infinity)
                     .card()
+                    .padding(Metrics.spacingL)
+                    .readableWidth()
             }
         }
         .buttonStyle(.plain)
         .accessibilityHint("Открывает 2D-план")
+    }
+
+    // There is no confirmation on the big buttons, so a wrong tap must be easy to take back.
+    private var undoButton: some View {
+        Button(action: viewModel.undo) {
+            Label("Вернуть шаг \(viewModel.currentStep)", systemImage: "arrow.uturn.backward")
+                .font(Typography.captionStrong)
+                .foregroundStyle(Theme.textPrimary)
+                .padding(.horizontal, Metrics.spacingL)
+                .frame(minHeight: Metrics.minTapTarget)
+                .background(Theme.surface, in: .capsule)
+        }
+        .buttonStyle(.plain)
+        .padding(Metrics.spacingL)
     }
 
     private func cell(_ item: OrderItem) -> some View {
@@ -119,7 +159,8 @@ struct PickingScreen: View {
     }
 
     private func product(_ item: OrderItem) -> some View {
-        HStack(alignment: .firstTextBaseline) {
+        HStack(spacing: Metrics.spacingM) {
+            ProductTile(product: item.product)
             VStack(alignment: .leading) {
                 Text(item.product.name)
                     .font(Typography.headline)

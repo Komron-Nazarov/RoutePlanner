@@ -119,20 +119,34 @@ private struct OnboardingPage<Preview: View>: View {
     @ViewBuilder let preview: Preview
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.spacingL) {
+        ViewThatFits(in: .vertical) {
+            VStack(spacing: Metrics.spacingXL) {
+                Spacer(minLength: 0)
                 preview
-                Text(title)
-                    .font(Typography.screenTitle)
-                    .foregroundStyle(Theme.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Text(text)
-                    .font(Typography.body)
-                    .foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: 0)
+                description
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Metrics.spacingL)
+            ScrollView {
+                VStack(spacing: Metrics.spacingL) {
+                    preview
+                    description
+                }
+            }
         }
-        .scrollBounceBehavior(.basedOnSize)
+        .padding(.horizontal, Metrics.spacingL)
+    }
+
+    private var description: some View {
+        VStack(alignment: .leading, spacing: Metrics.spacingM) {
+            Text(title)
+                .font(Typography.screenTitle)
+                .foregroundStyle(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            Text(text)
+                .font(Typography.body)
+                .foregroundStyle(Theme.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

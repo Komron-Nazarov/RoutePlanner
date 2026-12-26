@@ -8,6 +8,7 @@ enum Typography {
     static let bodyStrong = Font.body.weight(.semibold)
     static let caption = Font.subheadline
     static let captionStrong = Font.subheadline.weight(.semibold)
+    static let badge = Font.caption.bold().monospacedDigit()
     static let button = Font.headline
     static let signature = Font.system(size: 15, weight: .medium)
 

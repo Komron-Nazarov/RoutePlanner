@@ -19,7 +19,8 @@ enum Metrics {
     static let disabledOpacity = 0.4
     static let pressedOpacity = 0.8
 
-    static let stepBadge: CGFloat = 32
+    static let stepBadge: CGFloat = 24
+    static let stepBadgeOffset: CGFloat = -6
     static let progressBar: CGFloat = 8
     static let resultBar: CGFloat = 12
     static let pageDot: CGFloat = 8
@@ -29,7 +30,9 @@ enum Metrics {
     static let splashSignatureSpacing: CGFloat = 40
     static let aboutIcon: CGFloat = 56
 
-    static let pickingPlanShare: CGFloat = 0.4
+    static let pictureHeight: CGFloat = 240
+    static let topFade: CGFloat = 130
+    static let productTile: CGFloat = 44
 
     static let legendLine: CGFloat = 24
     static let legendDash = StrokeStyle(lineWidth: 2, dash: [5, 4])
@@ -69,7 +72,7 @@ enum SceneMetrics {
 
     static let haloOpacity = 0.18
     static let hiddenOpacity = 0.45
-    static let fadedOpacity = 0.12
+    static let fadedOpacity = 0.07
 
     static let closeUpZoom = 2.6
     static let closeUpHeight = 1.7

@@ -53,6 +53,7 @@ struct OrderScreen: View {
             Text("По заказу").tag(false)
         }
         .pickerStyle(.segmented)
+        .controlSize(.large)
     }
 
     private func returnRow(_ route: Route) -> some View {
@@ -74,14 +75,18 @@ private struct OrderRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        HStack(alignment: .top, spacing: Metrics.spacingM) {
-            StepBadge(
-                number: number,
-                status: status,
-                size: badgeSize,
-                font: Typography.captionStrong,
-                isHighlighted: false
-            )
+        HStack(spacing: Metrics.spacingM) {
+            ProductTile(product: item.product)
+                .overlay(alignment: .topLeading) {
+                    StepBadge(
+                        number: number,
+                        status: status,
+                        size: badgeSize,
+                        font: Typography.badge,
+                        isHighlighted: false
+                    )
+                    .offset(x: Metrics.stepBadgeOffset, y: Metrics.stepBadgeOffset)
+                }
             details {
                 VStack(alignment: .leading, spacing: Metrics.spacingXS) {
                     Text(item.product.name)

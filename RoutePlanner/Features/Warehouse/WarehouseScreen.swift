@@ -12,24 +12,29 @@ struct WarehouseScreen: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
+            Group {
                 if let route = viewModel.route, let naiveRoute = viewModel.naiveRoute {
-                    VStack(spacing: Metrics.spacingL) {
-                        viewPicker
-                        picture(of: route, naiveRoute: naiveRoute)
+                    PanelLayout {
+                        VStack(spacing: Metrics.spacingM) {
+                            viewPicker
+                            picture(of: route, naiveRoute: naiveRoute)
+                                .pictureFrame()
+                            chips(route: route, naiveRoute: naiveRoute)
+                        }
+                        .padding(.bottom, Metrics.spacingM)
+                    } panel: {
                         summary(naiveRoute: naiveRoute)
+                    } actions: {
+                        mainButton
                     }
-                    .padding(.horizontal, Metrics.spacingL)
-                    .readableWidth()
                 } else {
                     ProgressView("Считаем маршрут")
-                        .containerRelativeFrame([.horizontal, .vertical])
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .screenBackground()
                 }
             }
-            .screenBackground()
             .navigationTitle("Склад А")
             .toolbar { toolbar }
-            .bottomActions { mainButton.disabled(viewModel.plan == nil) }
             .navigationDestination(for: Screen.self, destination: destination)
         }
     }
@@ -41,6 +46,27 @@ struct WarehouseScreen: View {
             ForEach(WarehouseViewMode.allCases, id: \.self) { Text($0.title) }
         }
         .pickerStyle(.segmented)
+        .controlSize(.large)
+        .padding(.horizontal, Metrics.spacingL)
+        .readableWidth()
+    }
+
+    private func chips(route: Route, naiveRoute: Route) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Metrics.spacingS) { chipItems(route, naiveRoute) }
+            VStack(spacing: Metrics.spacingS) { chipItems(route, naiveRoute) }
+        }
+        .padding(.horizontal, Metrics.spacingL)
+    }
+
+    @ViewBuilder
+    private func chipItems(_ route: Route, _ naiveRoute: Route) -> some View {
+        if showsOptimal {
+            ValueChip(title: "Новый маршрут", value: Format.meters(viewModel.meters(route)), valueColor: Theme.route)
+            ValueChip(title: "Было", value: Format.meters(viewModel.meters(naiveRoute)))
+        } else {
+            ValueChip(title: "По порядку заказа", value: Format.meters(viewModel.meters(route)))
+        }
     }
 
     @ViewBuilder
@@ -66,7 +92,10 @@ struct WarehouseScreen: View {
                 currentStep: currentStep,
                 status: viewModel.status
             )
+            .frame(maxWidth: .infinity)
             .card()
+            .padding(.horizontal, Metrics.spacingL)
+            .readableWidth()
         }
     }
 

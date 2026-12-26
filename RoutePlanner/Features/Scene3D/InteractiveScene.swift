@@ -39,9 +39,8 @@ struct InteractiveScene: View {
                 animate { setZoom(zoom > 1 ? 1 : SceneMetrics.doubleTapZoom, in: proxy.size) }
             }
         }
-        .aspectRatio(IsoProjection.aspectRatio, contentMode: .fit)
-        .clipShape(.rect(cornerRadius: Metrics.radiusL))
-        .overlay(alignment: .bottomTrailing) { buttons }
+        .clipped()
+        .overlay(alignment: .topTrailing) { buttons.padding(.horizontal, Metrics.spacingL) }
     }
 
     private var buttons: some View {

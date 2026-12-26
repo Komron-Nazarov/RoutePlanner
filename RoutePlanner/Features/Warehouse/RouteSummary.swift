@@ -27,7 +27,6 @@ struct OrderSummary: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.surfaceSecondary, in: .rect(cornerRadius: Metrics.radiusS))
         }
-        .card()
     }
 
     private var order: some View {
@@ -84,7 +83,6 @@ struct OptimizedSummary: View {
             }
             .accessibilityElement(children: .combine)
             Divider().overlay(Theme.separator)
-            ValueRow(title: "По заказу", value: Format.meters(viewModel.meters(plan.naive)))
             ForEach(RouteAlgorithm.allCases.reversed(), id: \.self) { algorithm in
                 let route = plan.route(for: algorithm)
                 ValueRow(
@@ -94,7 +92,6 @@ struct OptimizedSummary: View {
                 )
             }
         }
-        .card()
     }
 
     private var savings: some View {

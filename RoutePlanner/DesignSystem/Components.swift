@@ -110,3 +110,25 @@ struct Bar: View {
         .accessibilityHidden(true)
     }
 }
+
+// Short fact on top of the picture, like "Было 153 м".
+struct ValueChip: View {
+    let title: String
+    let value: String
+    var valueColor = Theme.textPrimary
+
+    var body: some View {
+        HStack(spacing: Metrics.spacingS) {
+            Text(title).foregroundStyle(Theme.textSecondary)
+            Text(value)
+                .fontWeight(.semibold)
+                .monospacedDigit()
+                .foregroundStyle(valueColor)
+        }
+        .font(Typography.caption)
+        .padding(.horizontal, Metrics.spacingM)
+        .padding(.vertical, Metrics.spacingS)
+        .background(Theme.surface, in: .rect(cornerRadius: Metrics.radiusM))
+        .accessibilityElement(children: .combine)
+    }
+}
