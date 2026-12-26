@@ -60,7 +60,9 @@ struct WarehouseScene: View {
 
     private func offset(in size: CGSize, _ projection: IsoProjection) -> CGSize {
         var focus = CGPoint(x: projection.size.width / 2, y: projection.size.height / 2)
-        if camera == .closeUp, let address = focusAddress {
+        if camera == .closeUp, focusAddress == nil {
+            focus = projection.floorPoint(Warehouse.depot, height: SceneMetrics.closeUpHeight)
+        } else if camera == .closeUp, let address = focusAddress {
             // Between the box and the picker, with room for the number above the rack.
             let cell = projection.floorPoint(address.cell, height: SceneMetrics.closeUpHeight)
             let stop = projection.floorPoint(address.pickPoint, height: SceneMetrics.closeUpHeight)
@@ -70,7 +72,7 @@ struct WarehouseScene: View {
     }
 
     private var focusAddress: CellAddress? {
-        currentStep.map { route.items[$0].product.address }
+        currentStep.flatMap { route.items.indices.contains($0) ? route.items[$0].product.address : nil }
     }
 
     private func layout(turn: SceneTurn) -> SceneLayout {
@@ -147,8 +149,10 @@ private struct SceneLayers: View, @MainActor Animatable {
 
     private var markers: some View {
         // Up close other numbers would cover the box.
-        let visible = route.items.enumerated().filter { !isCloseUp || $0.offset == currentStep }
-        return ForEach(visible, id: \.element) { index, item in
+        let visible = route.items.enumerated().filter { step in
+            isCloseUp ? step.offset == currentStep : !route.isRepeated(after: step.offset)
+        }
+        return ForEach(visible, id: \.offset) { index, item in
             let cell = item.product.address.cell
             let top = projection.floorPoint(cell, height: SceneMetrics.badgeHeight)
             Path {
@@ -269,24 +273,33 @@ private struct RackBlockView: View, @MainActor Equatable {
         let isRowEndNear = nearest.address.row == block.cells.map(\.address.row).max()
         let x = Double(rack.column)
         let y = Double(nearest.address.row) + (isRowEndNear ? 0.5 : -0.5)
-        let half = SceneMetrics.plateWidth / 2
+        // Row numbers are only readable up close.
+        let isDetailed = projection.unit > SceneMetrics.detailedPlateUnit
+        let half = (isDetailed ? SceneMetrics.detailedPlateWidth : SceneMetrics.plateWidth) / 2
         let ends = [projection.floorPoint([x - half, y]), projection.floorPoint([x + half, y])]
             .sorted { $0.x < $1.x }
-        let top = projection.floorPoint([x, y], height: SceneLayout.postHeight - 0.35)
+        let top = projection.floorPoint([x, y], height: SceneLayout.postHeight - SceneMetrics.plateDrop)
         let width = ends[1].x - ends[0].x
-        let height = projection.unit * SceneMetrics.plateHeight * 1.6
+        let height = projection.unit * (isDetailed ? SceneMetrics.detailedPlateHeight : SceneMetrics.plateHeight)
 
         var plate = context
         plate.concatenate(CGAffineTransform(
             a: 1, b: (ends[1].y - ends[0].y) / width, c: 0, d: 1, tx: top.x, ty: top.y
         ))
-        let rect = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
-        plate.fill(Path(rect), with: .color(Theme.surface))
+        plate.fill(
+            Path(CGRect(x: -width / 2, y: -height / 2, width: width, height: height)),
+            with: .color(Theme.surface)
+        )
+        let letter = Text(rack.rawValue)
+            .font(Typography.planLabel(cell: height))
+            .foregroundStyle(Theme.textPrimary)
+        guard isDetailed else { return plate.draw(letter, at: .zero) }
+        plate.draw(letter, at: CGPoint(x: 0, y: -height * 0.18))
         plate.draw(
-            Text("\(rack.rawValue)\(block.isBack ? 2 : 1)")
-                .font(Typography.planLabel(cell: height))
+            Text(PickText.rows(block.cells.map(\.address.row)))
+                .font(Typography.planLabel(cell: height * 0.45))
                 .foregroundStyle(Theme.textPrimary),
-            at: .zero
+            at: CGPoint(x: 0, y: height * 0.26)
         )
     }
 }

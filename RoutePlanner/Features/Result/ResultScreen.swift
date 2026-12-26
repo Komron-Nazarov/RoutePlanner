@@ -39,6 +39,10 @@ struct ResultScreen: View {
                     + "из \(viewModel.order.items.count)"
             )
             .foregroundStyle(Theme.textSecondary)
+            if viewModel.returnMeters > 0 {
+                Text("С возвратом к пропущенной ячейке: +\(Format.meters(viewModel.returnMeters))")
+                    .foregroundStyle(Theme.textSecondary)
+            }
             if !viewModel.skippedItems.isEmpty {
                 Label(
                     "Пропущено: " + viewModel.skippedItems.map(\.product.name).joined(separator: ", "),
@@ -73,15 +77,19 @@ struct ResultScreen: View {
     }
 
     private func lengths(_ plan: RoutePlan) -> some View {
-        let longest = [plan.naive, plan.nearestNeighbor, plan.twoOpt].map(\.steps).max() ?? 1
+        let longest = [plan.naive, plan.serpentine, plan.nearestNeighbor, plan.twoOpt].map(\.steps).max() ?? 1
         return VStack(alignment: .leading, spacing: Metrics.spacingM) {
             Text("Длина маршрута")
                 .font(Typography.headline)
                 .foregroundStyle(Theme.textPrimary)
             length("По порядку заказа", plan.naive, longest: longest, color: Theme.textSecondary)
+            length("Простая змейка", plan.serpentine, longest: longest, color: Theme.textSecondary)
             ForEach(RouteAlgorithm.allCases.reversed(), id: \.self) { algorithm in
                 length(algorithm.title, plan.route(for: algorithm), longest: longest, color: Theme.route)
             }
+            Text("Змейка проходит нужные проходы насквозь, без среднего. Более гибкая змейка может быть короче.")
+                .font(Typography.caption)
+                .foregroundStyle(Theme.textSecondary)
         }
         .card()
     }

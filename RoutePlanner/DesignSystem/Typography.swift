@@ -6,6 +6,7 @@ enum Typography {
     static let headline = Font.headline
     static let body = Font.body
     static let bodyStrong = Font.body.weight(.semibold)
+    static let article = Font.title3
     static let caption = Font.subheadline
     static let captionStrong = Font.subheadline.weight(.semibold)
     static let badge = Font.caption.bold().monospacedDigit()

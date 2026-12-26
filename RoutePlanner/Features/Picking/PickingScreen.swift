@@ -8,7 +8,7 @@ struct PickingScreen: View {
 
     var body: some View {
         Group {
-            if let route = viewModel.route, let item = viewModel.currentItem, let leg = viewModel.currentLeg {
+            if viewModel.isPicking, let route = viewModel.route, let leg = viewModel.currentLeg {
                 PanelLayout {
                     picture(route)
                         .pictureFrame()
@@ -16,22 +16,16 @@ struct PickingScreen: View {
                             if viewModel.canUndo { undoButton }
                         }
                 } panel: {
-                    VStack(alignment: .leading, spacing: Metrics.spacingM) {
-                        cell(item)
-                        Text(PickText.direction(to: item, leg: leg, warehouse: viewModel.warehouse))
-                            .font(Typography.body)
-                            .foregroundStyle(Theme.textPrimary)
-                        Divider().overlay(Theme.separator)
-                        product(item)
-                        progress(route, leg)
+                    VStack(spacing: Metrics.spacingM) {
+                        if let item = viewModel.currentItem {
+                            step(item, route: route, leg: leg)
+                        } else {
+                            wayBack(route: route, leg: leg)
+                        }
+                        if let visit = viewModel.returnVisit { returnButton(visit) }
                     }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(
-                        PickText.spokenStep(viewModel.currentStep + 1, of: route.items.count, item: item)
-                    )
-                    .accessibilityValue(PickText.direction(to: item, leg: leg, warehouse: viewModel.warehouse))
                 } actions: {
-                    actions
+                    if viewModel.isReturning { finishButton } else { actions }
                 }
             } else {
                 Color.clear.screenBackground()
@@ -60,10 +54,11 @@ struct PickingScreen: View {
         .sensoryFeedback(.impact(weight: .light), trigger: viewModel.currentStep)
         .onChange(of: viewModel.currentStep) {
             // Focus stays on the button, so the next cell has to be read out.
-            guard let route = viewModel.route, let item = viewModel.currentItem else { return }
-            AccessibilityNotification.Announcement(
-                PickText.spokenStep(viewModel.currentStep + 1, of: route.items.count, item: item)
-            ).post()
+            guard viewModel.isPicking, let route = viewModel.route, let leg = viewModel.currentLeg else { return }
+            let text = viewModel.currentItem.map {
+                PickText.spokenStep(viewModel.currentStep + 1, of: route.items.count, item: $0)
+            }
+            AccessibilityNotification.Announcement(text ?? spokenWayBack(leg)).post()
         }
         .onChange(of: viewModel.isPicking) { _, isPicking in
             if !isPicking { path = [.result] }
@@ -72,6 +67,7 @@ struct PickingScreen: View {
 
     private var title: String {
         guard viewModel.isPicking, let route = viewModel.route else { return "" }
+        if viewModel.isReturning { return "Последний шаг" }
         return "Шаг \(viewModel.currentStep + 1) из \(route.items.count)"
     }
 
@@ -90,12 +86,8 @@ struct PickingScreen: View {
                 )
                 .contentShape(.rect)
                 .clipped()
-                .overlay(alignment: .top) {
-                    // Keeps the clock and the toolbar readable over the racks.
-                    LinearGradient(colors: [Theme.background, Theme.background.opacity(0)], startPoint: .top, endPoint: .bottom)
-                        .frame(height: Metrics.topFade)
-                }
                 .ignoresSafeArea(edges: .top)
+                .overlay { topFade }
             case .plan:
                 PlanView(route: route, currentStep: viewModel.currentStep, status: viewModel.status)
                     .frame(maxWidth: .infinity)
@@ -108,10 +100,25 @@ struct PickingScreen: View {
         .accessibilityHint("Открывает 2D-план")
     }
 
+    // Keeps the clock and the toolbar readable over the racks.
+    private var topFade: some View {
+        GeometryReader { proxy in
+            let height = proxy.safeAreaInsets.top
+            LinearGradient(
+                colors: [Theme.background, Theme.background.opacity(0)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: height)
+            .offset(y: -height)
+        }
+        .allowsHitTesting(false)
+    }
+
     // There is no confirmation on the big buttons, so a wrong tap must be easy to take back.
     private var undoButton: some View {
         Button(action: viewModel.undo) {
-            Label("Вернуть шаг \(viewModel.currentStep)", systemImage: "arrow.uturn.backward")
+            Label("Отменить", systemImage: "arrow.uturn.backward")
                 .font(Typography.captionStrong)
                 .foregroundStyle(Theme.textPrimary)
                 .padding(.horizontal, Metrics.spacingL)
@@ -119,12 +126,78 @@ struct PickingScreen: View {
                 .background(Theme.surface, in: .capsule)
         }
         .buttonStyle(.plain)
+        .accessibilityHint("Возвращает предыдущий шаг")
         .padding(Metrics.spacingL)
     }
 
-    private func cell(_ item: OrderItem) -> some View {
+    private func step(_ item: OrderItem, route: Route, leg: Leg) -> some View {
+        let direction = PickText.direction(to: item, leg: leg, warehouse: viewModel.warehouse)
+        return VStack(alignment: .leading, spacing: Metrics.spacingM) {
+            cell(item, isReturn: route.isReturn(viewModel.currentStep))
+            Text(direction)
+                .font(Typography.body)
+                .foregroundStyle(Theme.textPrimary)
+            Divider().overlay(Theme.separator)
+            product(item)
+            progress(route, leg)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(PickText.spokenStep(viewModel.currentStep + 1, of: route.items.count, item: item))
+        .accessibilityValue(direction)
+    }
+
+    private func wayBack(route: Route, leg: Leg) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.spacingM) {
+            Text("Вернитесь на упаковку")
+                .font(Typography.title)
+                .foregroundStyle(Theme.textPrimary)
+            Text(collectedText)
+                .font(Typography.body)
+                .foregroundStyle(Theme.textPrimary)
+            Divider().overlay(Theme.separator)
+            progress(route, leg, target: "до упаковки")
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spokenWayBack(leg))
+        .accessibilityValue(collectedText)
+    }
+
+    private var collectedText: String {
+        "Собрано \(viewModel.collectedCount) из \(viewModel.order.items.count)"
+    }
+
+    private func spokenWayBack(_ leg: Leg) -> String {
+        "Вернитесь на упаковку, \(Format.meters(viewModel.warehouse.meters(leg.steps)))"
+    }
+
+    private func returnButton(_ visit: ReturnVisit) -> some View {
+        Button { viewModel.plan(visit) } label: {
+            HStack(spacing: Metrics.spacingM) {
+                Image(systemName: "arrow.uturn.left.circle.fill").foregroundStyle(Theme.route)
+                Text(PickText.returnTitle(visit, currentStep: viewModel.currentStep))
+                    .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Text("+\(Format.meters(viewModel.warehouse.meters(visit.extraSteps)))").monospacedDigit()
+            }
+            .font(Typography.captionStrong)
+            .foregroundStyle(Theme.textPrimary)
+            .padding(.horizontal, Metrics.spacingM)
+            .padding(.vertical, Metrics.spacingS)
+            .frame(minHeight: Metrics.minTapTarget)
+            .background(Theme.routeSoft, in: .rect(cornerRadius: Metrics.radiusS))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var finishButton: some View {
+        Button("Заказ на упаковке", action: viewModel.finish)
+            .buttonStyle(FilledButtonStyle(kind: .success, height: Metrics.pickingButtonHeight))
+    }
+
+    private func cell(_ item: OrderItem, isReturn: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Следующая ячейка")
+            Text(isReturn ? "Ещё раз к пропущенной ячейке" : "Следующая ячейка")
                 .font(Typography.caption)
                 .foregroundStyle(Theme.textSecondary)
             ViewThatFits(in: .horizontal) {
@@ -165,9 +238,7 @@ struct PickingScreen: View {
                 Text(item.product.name)
                     .font(Typography.headline)
                     .foregroundStyle(Theme.textPrimary)
-                Text("Артикул \(item.product.sku)")
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.textSecondary)
+                article(item.product.sku)
             }
             Spacer(minLength: Metrics.spacingS)
             Text("\(item.quantity) шт")
@@ -176,12 +247,20 @@ struct PickingScreen: View {
         }
     }
 
-    private func progress(_ route: Route, _ leg: Leg) -> some View {
+    private func article(_ sku: String) -> some View {
+        let parts = PickText.article(sku)
+        let ending = Text(parts.ending).bold().foregroundStyle(Theme.textPrimary)
+        return Text("\(parts.start)\(ending)")
+            .font(Typography.article)
+            .foregroundStyle(Theme.textSecondary)
+    }
+
+    private func progress(_ route: Route, _ leg: Leg, target: String = "до ячейки") -> some View {
         let total = viewModel.meters(route)
         return VStack(spacing: Metrics.spacingS) {
             ValueRow(
                 title: "Пройдено \(Format.number(viewModel.walkedMeters)) из \(Format.meters(total))",
-                value: "до ячейки \(Format.meters(viewModel.warehouse.meters(leg.steps)))"
+                value: "\(target) \(Format.meters(viewModel.warehouse.meters(leg.steps)))"
             )
             Bar(fraction: viewModel.walkedMeters / total)
         }

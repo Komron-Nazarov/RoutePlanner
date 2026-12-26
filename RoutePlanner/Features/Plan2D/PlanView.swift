@@ -61,7 +61,7 @@ struct PlanView: View {
     }
 
     private func markers(_ layout: PlanLayout) -> some View {
-        ForEach(Array(route.items.enumerated()), id: \.element) { index, item in
+        ForEach(route.items.enumerated().filter { !route.isRepeated(after: $0.offset) }, id: \.offset) { index, item in
             StepBadge(
                 number: index + 1,
                 status: status(index),

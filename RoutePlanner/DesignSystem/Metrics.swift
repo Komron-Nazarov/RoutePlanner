@@ -30,8 +30,7 @@ enum Metrics {
     static let splashSignatureSpacing: CGFloat = 40
     static let aboutIcon: CGFloat = 56
 
-    static let pictureHeight: CGFloat = 240
-    static let topFade: CGFloat = 130
+    static let pictureHeight: CGFloat = 190
     static let productTile: CGFloat = 44
 
     static let legendLine: CGFloat = 24
@@ -67,8 +66,12 @@ enum SceneMetrics {
 
     static let badge = 1.5
     static let badgeHeight = 3.6
-    static let plateHeight = 0.5
+    static let plateHeight = 0.8
     static let plateWidth = 0.7
+    static let plateDrop = 0.35
+    static let detailedPlateUnit = 24.0
+    static let detailedPlateHeight = 1.05
+    static let detailedPlateWidth = 0.9
 
     static let haloOpacity = 0.18
     static let hiddenOpacity = 0.45

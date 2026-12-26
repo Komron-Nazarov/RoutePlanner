@@ -62,7 +62,11 @@ struct WarehouseScreen: View {
     @ViewBuilder
     private func chipItems(_ route: Route, _ naiveRoute: Route) -> some View {
         if showsOptimal {
-            ValueChip(title: "Новый маршрут", value: Format.meters(viewModel.meters(route)), valueColor: Theme.route)
+            ValueChip(
+                title: viewModel.isPicking ? "Маршрут сборки" : "Новый маршрут",
+                value: Format.meters(viewModel.meters(route)),
+                valueColor: Theme.route
+            )
             ValueChip(title: "Было", value: Format.meters(viewModel.meters(naiveRoute)))
         } else {
             ValueChip(title: "По порядку заказа", value: Format.meters(viewModel.meters(route)))
@@ -125,7 +129,7 @@ struct WarehouseScreen: View {
     @ViewBuilder
     private var mainButton: some View {
         if viewModel.isPicking {
-            Button("Продолжить сборку") { path.append(.picking) }
+            Button(PickText.mainAction(viewModel)) { path.append(.picking) }
                 .buttonStyle(FilledButtonStyle())
         } else if viewModel.usesOptimalOrder {
             Button("Начать сборку") {

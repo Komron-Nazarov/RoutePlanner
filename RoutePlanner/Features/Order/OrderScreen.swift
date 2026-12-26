@@ -16,7 +16,7 @@ struct OrderScreen: View {
                         orderPicker
                     }
                     VStack(spacing: Metrics.spacingM) {
-                        ForEach(Array(zip(route.items, route.legs).enumerated()), id: \.element.0) { index, step in
+                        ForEach(Array(zip(route.items, route.legs).enumerated()), id: \.offset) { index, step in
                             OrderRow(
                                 number: index + 1,
                                 item: step.0,
@@ -36,7 +36,7 @@ struct OrderScreen: View {
         .screenBackground()
         .navigationTitle("Заказ \(String(viewModel.order.number))")
         .bottomActions {
-            Button(viewModel.isPicking ? "Продолжить сборку" : "Начать сборку") {
+            Button(PickText.mainAction(viewModel)) {
                 viewModel.startPicking()
                 path = [.picking]
             }
@@ -71,22 +71,13 @@ private struct OrderRow: View {
     let distance: Double
     let status: StepStatus
 
-    @ScaledMetric private var badgeSize = Metrics.stepBadge
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         HStack(spacing: Metrics.spacingM) {
-            ProductTile(product: item.product)
-                .overlay(alignment: .topLeading) {
-                    StepBadge(
-                        number: number,
-                        status: status,
-                        size: badgeSize,
-                        font: Typography.badge,
-                        isHighlighted: false
-                    )
-                    .offset(x: Metrics.stepBadgeOffset, y: Metrics.stepBadgeOffset)
-                }
+            NumberedTile(number: number, product: item.product, status: status)
+                // Leaves room for the name when the text is very large.
+                .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             details {
                 VStack(alignment: .leading, spacing: Metrics.spacingXS) {
                     Text(item.product.name)
@@ -134,5 +125,27 @@ private struct OrderRow: View {
         case .collected: ("собрано", Theme.collected)
         case .skipped: ("пропущено", Theme.textSecondary)
         }
+    }
+}
+
+private struct NumberedTile: View {
+    let number: Int
+    let product: Product
+    let status: StepStatus
+
+    @ScaledMetric private var badgeSize = Metrics.stepBadge
+
+    var body: some View {
+        ProductTile(product: product)
+            .overlay(alignment: .topLeading) {
+                StepBadge(
+                    number: number,
+                    status: status,
+                    size: badgeSize,
+                    font: Typography.badge,
+                    isHighlighted: false
+                )
+                .offset(x: Metrics.stepBadgeOffset, y: Metrics.stepBadgeOffset)
+            }
     }
 }

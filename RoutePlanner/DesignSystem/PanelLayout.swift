@@ -18,6 +18,7 @@ struct PanelLayout<Picture: View, Panel: View, Actions: View>: View {
                 .padding(.horizontal, Metrics.spacingL)
                 .padding(.top, Metrics.spacingXL)
                 .padding(.bottom, Metrics.spacingS)
+                .fixedSize(horizontal: false, vertical: true)
                 .readableWidth()
                 .background {
                     UnevenRoundedRectangle(topLeadingRadius: Metrics.radiusL, topTrailingRadius: Metrics.radiusL)
