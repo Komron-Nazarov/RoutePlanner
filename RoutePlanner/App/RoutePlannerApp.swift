@@ -4,7 +4,7 @@ import SwiftUI
 struct RoutePlannerApp: App {
     var body: some Scene {
         WindowGroup {
-            Text(AppInfo.displayName)
+            RootView()
         }
     }
 }
