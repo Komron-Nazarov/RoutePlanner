@@ -46,6 +46,23 @@ struct PickingViewModelTests {
         #expect(viewModel.status(ofStep: 4) == .pending)
     }
 
+    @Test func undoReturnsToThePreviousStep() async {
+        await viewModel.loadPlan()
+        viewModel.undo()
+        #expect(!viewModel.canUndo)
+
+        viewModel.startPicking()
+        let first = viewModel.currentItem
+        viewModel.skip()
+        #expect(viewModel.canUndo)
+        viewModel.undo()
+
+        #expect(viewModel.currentItem == first)
+        #expect(viewModel.walkedMeters == 0)
+        #expect(viewModel.skippedItems.isEmpty)
+        #expect(!viewModel.canUndo)
+    }
+
     @Test func countsSkippedItems() async {
         await viewModel.loadPlan()
         viewModel.startPicking()

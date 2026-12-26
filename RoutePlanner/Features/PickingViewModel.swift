@@ -119,6 +119,13 @@ final class PickingViewModel {
     func collect() { finishStep(as: .collected) }
     func skip() { finishStep(as: .skipped) }
 
+    var canUndo: Bool { isPicking && !finishedSteps.isEmpty }
+
+    func undo() {
+        guard canUndo else { return }
+        finishedSteps.removeLast()
+    }
+
     private func finishStep(as status: StepStatus) {
         guard isPicking else { return }
         finishedSteps.append(status)
