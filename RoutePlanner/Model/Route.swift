@@ -11,6 +11,7 @@ struct Route: Hashable, Sendable {
     let legs: [Leg]
 
     var steps: Int { legs.reduce(0) { $0 + $1.steps } }
+    var cells: [GridPoint] { legs.flatMap(\.path) }
 
     func meters(in warehouse: Warehouse) -> Double {
         warehouse.meters(steps)
