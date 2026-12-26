@@ -1,4 +1,4 @@
-struct Product: Hashable, Sendable {
+struct Product: Hashable, Codable, Sendable {
     let name: String
     let address: CellAddress
     let shelf: Int

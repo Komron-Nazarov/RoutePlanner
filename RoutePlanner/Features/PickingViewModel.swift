@@ -1,6 +1,6 @@
 import Observation
 
-enum StepStatus: Sendable {
+enum StepStatus: String, Codable, Sendable {
     case pending, current, collected, skipped
 }
 
@@ -17,6 +17,8 @@ final class PickingViewModel {
     // Set when picking starts and kept until the next start, so the order of steps can't change midway.
     private var startedRoute: Route?
     private var finishedSteps: [StepStatus] = []
+    private var isFinished = false
+    private var history: [(route: Route, statuses: [StepStatus])] = []
 
     private let calculator = RouteCalculator()
 
@@ -24,6 +26,7 @@ final class PickingViewModel {
         self.settings = settings
         viewMode = settings.defaultView
         self.order = order
+        restorePicking()
     }
 
     var warehouse: Warehouse { Warehouse(cellSize: settings.cellSize) }
@@ -73,19 +76,25 @@ final class PickingViewModel {
         usesOptimalOrder = false
         startedRoute = nil
         finishedSteps = []
+        history = []
+        settings.savedPicking = nil
     }
 
     // MARK: Picking
 
     var isPicking: Bool {
-        guard let startedRoute else { return false }
-        return finishedSteps.count < startedRoute.items.count
+        startedRoute != nil && !isFinished
+    }
+
+    // Everything is done, only the way back to the depot is left.
+    var isReturning: Bool {
+        isPicking && currentStep == startedRoute?.items.count
     }
 
     var currentStep: Int { finishedSteps.count }
 
     var currentItem: OrderItem? {
-        isPicking ? startedRoute?.items[currentStep] : nil
+        isPicking && !isReturning ? startedRoute?.items[currentStep] : nil
     }
 
     var currentLeg: Leg? {
@@ -101,7 +110,28 @@ final class PickingViewModel {
 
     var skippedItems: [OrderItem] {
         guard let startedRoute else { return [] }
-        return zip(startedRoute.items, finishedSteps).filter { $0.1 == .skipped }.map(\.0)
+        return finishedSteps.indices
+            .filter { finishedSteps[$0] == .skipped && !startedRoute.isRepeated(after: $0) }
+            .map { startedRoute.items[$0] }
+    }
+
+    // Extra distance for coming back to cells that were empty the first time.
+    var returnMeters: Double {
+        guard let startedRoute else { return 0 }
+        let firstVisits = startedRoute.items.indices
+            .filter { !startedRoute.isReturn($0) }
+            .compactMap { order.items.firstIndex(of: startedRoute.items[$0]) }
+        let planned = RouteOptimizer(order: order, warehouse: warehouse).route(through: firstVisits.map { $0 + 1 })
+        return warehouse.meters(startedRoute.steps - planned.steps)
+    }
+
+    // The last skipped item that was tried only once.
+    var returnVisit: ReturnVisit? {
+        guard isPicking, let startedRoute else { return nil }
+        let missing = skippedItems.last { item in startedRoute.items.count { $0 == item } == 1 }
+        return missing.flatMap {
+            ReturnFinder(warehouse: warehouse).bestVisit(to: $0, in: startedRoute, from: currentStep)
+        }
     }
 
     func status(ofStep step: Int) -> StepStatus {
@@ -113,21 +143,68 @@ final class PickingViewModel {
     func startPicking() {
         guard !isPicking, let route else { return }
         finishedSteps = []
+        history = []
+        isFinished = false
         startedRoute = route
+        savePicking()
     }
 
     func collect() { finishStep(as: .collected) }
     func skip() { finishStep(as: .skipped) }
 
-    var canUndo: Bool { isPicking && !finishedSteps.isEmpty }
+    func plan(_ visit: ReturnVisit) {
+        guard isPicking else { return }
+        remember()
+        startedRoute = visit.route
+        savePicking()
+    }
+
+    func finish() {
+        guard isReturning else { return }
+        isFinished = true
+        history = []
+        settings.savedPicking = nil
+    }
+
+    var canUndo: Bool { isPicking && !history.isEmpty }
 
     func undo() {
-        guard canUndo else { return }
-        finishedSteps.removeLast()
+        guard isPicking, let last = history.popLast() else { return }
+        startedRoute = last.route
+        finishedSteps = last.statuses
+        savePicking()
     }
 
     private func finishStep(as status: StepStatus) {
-        guard isPicking else { return }
+        guard currentItem != nil else { return }
+        remember()
         finishedSteps.append(status)
+        savePicking()
+    }
+
+    private func remember() {
+        guard let startedRoute else { return }
+        history.append((startedRoute, finishedSteps))
+    }
+
+    // MARK: Saving
+
+    private func savePicking() {
+        guard let startedRoute else { return }
+        settings.savedPicking = SavedPicking(
+            order: order,
+            usesOptimalOrder: usesOptimalOrder,
+            stops: startedRoute.items.compactMap(order.items.firstIndex),
+            statuses: finishedSteps
+        )
+    }
+
+    private func restorePicking() {
+        guard let saved = settings.savedPicking else { return }
+        order = saved.order
+        usesOptimalOrder = saved.usesOptimalOrder
+        finishedSteps = saved.statuses
+        // Index 0 of the optimizer is the depot.
+        startedRoute = RouteOptimizer(order: order, warehouse: warehouse).route(through: saved.stops.map { $0 + 1 })
     }
 }

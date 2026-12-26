@@ -13,6 +13,15 @@ struct Route: Hashable, Sendable {
     var steps: Int { legs.reduce(0) { $0 + $1.steps } }
     var cells: [GridPoint] { legs.flatMap(\.path) }
 
+    // The item is skipped here, but the picker comes back to it further on.
+    func isRepeated(after step: Int) -> Bool {
+        items[(step + 1)...].contains(items[step])
+    }
+
+    func isReturn(_ step: Int) -> Bool {
+        items[..<step].contains(items[step])
+    }
+
     func meters(in warehouse: Warehouse) -> Double {
         warehouse.meters(steps)
     }

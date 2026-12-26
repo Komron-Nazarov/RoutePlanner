@@ -45,6 +45,10 @@ final class AppSettings {
     var animatesRoute: Bool { didSet { defaults.set(animatesRoute, forKey: Key.animatesRoute) } }
     var hasSeenOnboarding: Bool { didSet { defaults.set(hasSeenOnboarding, forKey: Key.hasSeenOnboarding) } }
 
+    var savedPicking: SavedPicking? {
+        didSet { defaults.set(savedPicking.flatMap { try? JSONEncoder().encode($0) }, forKey: Key.savedPicking) }
+    }
+
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -57,6 +61,9 @@ final class AppSettings {
         theme = defaults.string(forKey: Key.theme).flatMap(AppTheme.init) ?? .system
         defaultView = defaults.string(forKey: Key.defaultView).flatMap(WarehouseViewMode.init) ?? .scene
         animatesRoute = defaults.object(forKey: Key.animatesRoute) as? Bool ?? true
+        savedPicking = defaults.data(forKey: Key.savedPicking)
+            .flatMap { try? JSONDecoder().decode(SavedPicking.self, from: $0) }
+            .flatMap { $0.isValid ? $0 : nil }
         hasSeenOnboarding = defaults.bool(forKey: Key.hasSeenOnboarding)
     }
 
@@ -67,6 +74,7 @@ final class AppSettings {
         static let theme = "theme"
         static let defaultView = "defaultView"
         static let animatesRoute = "animatesRoute"
+        static let savedPicking = "savedPicking"
         static let hasSeenOnboarding = "hasSeenOnboarding"
     }
 }

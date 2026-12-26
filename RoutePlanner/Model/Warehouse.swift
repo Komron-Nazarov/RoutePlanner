@@ -1,4 +1,4 @@
-enum Rack: String, CaseIterable, Sendable {
+enum Rack: String, CaseIterable, Codable, Sendable {
     case a = "A", b = "B", c = "C", d = "D", e = "E", f = "F", g = "G", h = "H"
 
     var column: Int {
@@ -23,7 +23,7 @@ enum Rack: String, CaseIterable, Sendable {
     }
 }
 
-struct CellAddress: Hashable, Sendable, CustomStringConvertible {
+struct CellAddress: Hashable, Codable, Sendable, CustomStringConvertible {
     let rack: Rack
     let row: Int
 

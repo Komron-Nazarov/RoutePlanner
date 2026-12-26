@@ -1,9 +1,9 @@
-struct OrderItem: Hashable, Sendable {
+struct OrderItem: Hashable, Codable, Sendable {
     let product: Product
     let quantity: Int
 }
 
-struct Order: Hashable, Sendable {
+struct Order: Hashable, Codable, Sendable {
     let number: Int
     let items: [OrderItem]
 
