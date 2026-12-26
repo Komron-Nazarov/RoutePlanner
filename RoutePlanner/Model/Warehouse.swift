@@ -47,7 +47,9 @@ struct Warehouse: Hashable, Sendable {
     static let columns = 13
     static let rows = 13
     static let rackRows = Array(1...5) + Array(7...11)
+    static let middleRow = 6
     static let shelvesPerCell = 3
+    static let placesPerShelf = 4
     static let depot = GridPoint(x: 6, y: 0)
 
     private static let rackCells = Set(
