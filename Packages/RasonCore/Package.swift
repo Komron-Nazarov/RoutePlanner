@@ -1,4 +1,11 @@
 // swift-tools-version: 6.0
+//
+//  Package.swift
+//  RoutePlanner
+//
+//  Created by Komron Nazarov on 27/12/26.
+//
+
 import PackageDescription
 
 let package = Package(

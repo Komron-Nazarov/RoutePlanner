@@ -1,3 +1,10 @@
+//
+//  RoutePlannerApp.swift
+//  RoutePlanner
+//
+//  Created by Komron Nazarov on 27/12/26.
+//
+
 import SwiftUI
 
 @main

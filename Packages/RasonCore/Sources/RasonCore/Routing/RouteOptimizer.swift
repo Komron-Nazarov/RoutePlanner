@@ -1,3 +1,10 @@
+//
+//  RouteOptimizer.swift
+//  RoutePlanner
+//
+//  Created by Komron Nazarov on 27/12/26.
+//
+
 /// Orders the stops between a fixed start and a fixed finish.
 /// Nearest neighbour first, then 2-opt and moving short groups of stops.
 public struct RouteOptimizer: Sendable {

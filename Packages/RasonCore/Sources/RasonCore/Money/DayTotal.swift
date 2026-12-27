@@ -1,3 +1,10 @@
+//
+//  DayTotal.swift
+//  RoutePlanner
+//
+//  Created by Komron Nazarov on 27/12/26.
+//
+
 public enum PaymentMethod: String, Codable, CaseIterable, Sendable {
     case cash, transfer
 }

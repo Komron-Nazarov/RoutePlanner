@@ -1,3 +1,10 @@
+//
+//  RoadGraph.swift
+//  RoutePlanner
+//
+//  Created by Komron Nazarov on 27/12/26.
+//
+
 import Foundation
 
 /// City roads from the bundled file: nodes, one-way aware edges and street names.

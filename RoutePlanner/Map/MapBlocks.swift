@@ -1,3 +1,10 @@
+//
+//  MapBlocks.swift
+//  RoutePlanner
+//
+//  Created by Komron Nazarov on 27/12/26.
+//
+
 import Foundation
 @preconcurrency import MapLibre
 import RasonCore

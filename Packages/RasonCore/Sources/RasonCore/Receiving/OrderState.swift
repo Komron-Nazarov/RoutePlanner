@@ -1,3 +1,10 @@
+//
+//  OrderState.swift
+//  RoutePlanner
+//
+//  Created by Komron Nazarov on 27/12/26.
+//
+
 public enum Availability: String, Codable, CaseIterable, Sendable {
     case inTransit, atDepot, onHand, missing, damaged
 
