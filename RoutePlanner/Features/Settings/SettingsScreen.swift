@@ -1,88 +1,149 @@
+import SwiftData
 import SwiftUI
 
 struct SettingsScreen: View {
-    let viewModel: PickingViewModel
-    @Bindable var settings: AppSettings
-    @Binding var path: [Screen]
-
-    @State private var asksToReplaceOrder = false
+    @Environment(AppModel.self) private var model
+    @Environment(AppSettings.self) private var settings
+    @Environment(Dispatcher.self) private var dispatcher
+    @Environment(\.modelContext) private var context
+    @State private var export: URL?
+    @State private var isDeleting = false
+    @State private var failure: String?
 
     var body: some View {
+        @Bindable var settings = settings
         Form {
-            section("Склад") {
-                Picker("Размер клетки", selection: $settings.cellSize) {
-                    ForEach(AppSettings.cellSizes, id: \.self) { Text(Format.meters($0)) }
+            if dispatcher.isDemo {
+                Section {
+                    Text("Это пример с вымышленными заказами. Твои данные не тронуты.").foregroundStyle(Theme.textSecondary)
+                    Button("Начать пример сначала", systemImage: "arrow.counterclockwise") { model.open(demo: true) }
+                    Button("Выйти из примера", systemImage: "xmark") { model.open(demo: false) }
                 }
-                Picker("Скорость сборщика", selection: $settings.speed) {
-                    ForEach(AppSettings.speeds, id: \.self) { Text("\(Format.number($0)) м/с") }
-                }
-                Picker("Алгоритм", selection: $settings.algorithm) {
-                    ForEach(RouteAlgorithm.allCases, id: \.self) { Text($0.title) }
+            } else {
+                Section("Магазин") {
+                    TextField("Название", text: $settings.shopName)
+                    NavigationLink {
+                        PointPicker(title: "Магазин", start: settings.shop) { settings.shop = $0 }
+                    } label: {
+                        PointLabel(isSet: settings.shop != nil)
+                    }
                 }
             }
-            section("Вид") {
+            Section {
+                Picker("Средняя скорость", selection: $settings.speed) {
+                    ForEach(AppSettings.speeds, id: \.self) { Text("\($0) км/ч").tag($0) }
+                }
+                Picker("Минут на точку", selection: $settings.minutesPerStop) {
+                    ForEach(AppSettings.stopMinutes, id: \.self) { Text("\($0)").tag($0) }
+                }
+                Toggle("Точка на экране блокировки", isOn: $settings.usesLiveActivity)
+                    .onChange(of: settings.usesLiveActivity) { dispatcher.updateActivity() }
+                Toggle("Показывать меня на карте", isOn: $settings.showsLocation)
+            } header: {
+                Text("Маршрут")
+            } footer: {
+                Text("Время считается по длине дорог. Пробки не учитываются. Геопозиция не сохраняется.")
+            }
+            Section("Оформление") {
                 Picker("Тема", selection: $settings.theme) {
-                    ForEach(AppTheme.allCases, id: \.self) { Text($0.title) }
-                }
-                Picker("Вид по умолчанию", selection: $settings.defaultView) {
-                    ForEach(WarehouseViewMode.allCases, id: \.self) { Text($0.title) }
-                }
-                Toggle("Анимация маршрута", isOn: $settings.animatesRoute)
-                    .tint(Theme.collected)
-            }
-            section("Данные, тестовые") {
-                LabeledContent("Тестовый склад") {
-                    Text("Склад А").foregroundStyle(Theme.textSecondary)
-                }
-                Button("Новый случайный заказ") {
-                    if viewModel.isPicking {
-                        asksToReplaceOrder = true
-                    } else {
-                        replaceOrder()
-                    }
-                }
-                .confirmationDialog(
-                    "Текущая сборка будет сброшена",
-                    isPresented: $asksToReplaceOrder,
-                    titleVisibility: .visible
-                ) {
-                    Button("Сбросить и создать заказ", role: .destructive, action: replaceOrder)
-                    Button("Отмена", role: .cancel) {}
+                    ForEach(AppTheme.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
             }
-            section("О приложении") {
-                HStack(spacing: Metrics.spacingM) {
-                    AppIconMark(size: Metrics.aboutIcon)
-                    VStack(alignment: .leading) {
-                        Text(AppInfo.displayName)
-                            .font(Typography.headline)
-                            .foregroundStyle(Theme.textPrimary)
-                        Text("\(AppInfo.signature) · версия \(AppInfo.version)")
-                            .font(Typography.caption)
-                            .foregroundStyle(Theme.textSecondary)
+            if !dispatcher.isDemo {
+                Section {
+                    Picker("Хранить клиентов", selection: $settings.retention) {
+                        ForEach(AppSettings.retentionDays, id: \.self) { Text($0 == 0 ? "Всегда" : "\($0) дней").tag($0) }
                     }
+                    Button("Выгрузить все данные", systemImage: "square.and.arrow.up") {
+                        do { export = try ClientData.exportFile(from: context) } catch { failure = error.localizedDescription }
+                    }
+                    if let export { ShareLink(item: export) { Label("Отправить файл", systemImage: "doc") } }
+                    Button("Удалить все данные", systemImage: "trash", role: .destructive) { isDeleting = true }
+                        .listItemTint(Theme.danger)
+                } header: {
+                    Text("Данные")
+                } footer: {
+                    Text("Потом у закрытых заказов стираются имя, телефон, ориентир и точка. Суммы остаются.")
                 }
-                .accessibilityElement(children: .combine)
+                Section {
+                    Button("Посмотреть на примере", systemImage: "play.circle") { model.open(demo: true) }
+                }
+            }
+            Section("О приложении") {
+                ForEach(LegalDocument.allCases) { document in
+                    NavigationLink(document.title) { LegalScreen(document: document) }
+                }
+                Link("Написать разработчику", destination: AppInfo.contact)
+                LabeledContent("Версия", value: AppInfo.version)
+                Text(AppInfo.signature).foregroundStyle(Theme.textSecondary)
             }
         }
         .scrollContentBackground(.hidden)
         .screenBackground()
         .navigationTitle("Настройки")
-        .onChange(of: settings.defaultView) { viewModel.viewMode = settings.defaultView }
-    }
-
-    // The system header gray is too light on this background.
-    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
-        Section {
-            content()
-        } header: {
-            Text(title).foregroundStyle(Theme.textSecondary)
+        .navigationBarTitleDisplayMode(.inline)
+        .errorAlert($failure)
+        .confirmationDialog("Удалить все заказы, партии и дни? Вернуть их будет нельзя.", isPresented: $isDeleting, titleVisibility: .visible) {
+            Button("Удалить всё", role: .destructive, action: deleteAll)
         }
-        .listRowBackground(Theme.surface)
     }
 
-    private func replaceOrder() {
-        viewModel.replaceOrder(with: .random(number: viewModel.order.number + 1))
-        path = []
+    private func deleteAll() {
+        do {
+            try ClientData.deleteEverything(in: context)
+            model.eraseAll()
+        } catch {
+            failure = error.localizedDescription
+        }
+    }
+}
+
+enum LegalDocument: String, CaseIterable, Identifiable {
+    case privacy, terms, licenses
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .privacy: "Конфиденциальность"
+        case .terms: "Соглашение"
+        case .licenses: "Лицензии"
+        }
+    }
+
+    var text: String {
+        guard let url = Bundle.main.url(forResource: rawValue, withExtension: "md") else { return "" }
+        return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+}
+
+struct LegalScreen: View {
+    let document: LegalDocument
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.spacingM) {
+                ForEach(Array(document.text.components(separatedBy: "\n\n").enumerated()), id: \.offset) { _, block in
+                    paragraph(block.trimmingCharacters(in: .whitespacesAndNewlines))
+                }
+            }
+            .padding(Metrics.spacingL)
+            .readableWidth()
+        }
+        .screenBackground()
+        .navigationTitle(document.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    @ViewBuilder private func paragraph(_ block: String) -> some View {
+        if block.hasPrefix("## ") {
+            Text(block.dropFirst(3)).font(Typography.headline).foregroundStyle(Theme.textPrimary).accessibilityAddTraits(.isHeader)
+        } else if !block.isEmpty, !block.hasPrefix("# ") {
+            let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+            Text((try? AttributedString(markdown: block, options: options)) ?? AttributedString(block))
+                .font(Typography.body)
+                .foregroundStyle(Theme.textPrimary)
+                .textSelection(.enabled)
+        }
     }
 }
