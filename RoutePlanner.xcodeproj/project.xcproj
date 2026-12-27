@@ -10,14 +10,29 @@
       "Base",
     ],
   },
+  "packages": [
+    {
+      "kind": "local",
+      "path": "Packages/RasonCore",
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/maplibre/maplibre-gl-native-distribution",
+      "version": {
+        "up-to-next-major-version": "7.1.0",
+      },
+    },
+  ],
   "files": [
     { "kind": "folder", "path": "RoutePlanner", "target-membership": [ "RoutePlanner" ] },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "RoutePlanner", "RoutePlannerActivity" ] },
+    { "kind": "folder", "path": "RoutePlannerActivity", "target-membership": [ "RoutePlannerActivity" ] },
     { "kind": "folder", "path": "RoutePlannerTests", "target-membership": [ "RoutePlannerTests" ] },
     {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/RoutePlanner.app", "id": "462781EBEF03B224C154E760", "type": "wrapper.application", "index": false },
+        { "path": "<PRODUCTS>/RoutePlannerActivity.appex", "id": "7B3E5D18A94C62F0E1D7B245", "type": "wrapper.app-extension", "index": false, "target-membership": [ "RoutePlanner/copy/Embed Foundation Extensions" ] },
         { "path": "<PRODUCTS>/RoutePlannerTests.xctest", "id": "832CF219F82DFE929FBDC14F", "type": "wrapper.cfbundle", "index": false },
       ],
     },
@@ -28,10 +43,29 @@
       "id": "981AC95F750C2ECE9222CAE4",
       "product": "Products/RoutePlanner.app",
       "product-type": "application",
+      "dependencies": [
+        "RoutePlannerActivity",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
+      ],
+      "package-product-members": [
+        {
+          "package": "RasonCore",
+          "product-name": "RasonCore",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "maplibre-gl-native-distribution",
+          "product-name": "MapLibre",
+          "build-phase": { "build-phase": "frameworks" },
+        },
       ],
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
@@ -44,15 +78,46 @@
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": "YES",
         "INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents": "YES",
         "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad": "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
-        "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight",
+        "INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone": "UIInterfaceOrientationPortrait",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/Frameworks",
         ],
-        "MARKETING_VERSION": "0.1",
+        "MARKETING_VERSION": "1.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.komronnazarov.RoutePlanner",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "6.0",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+      },
+    }, {
+      "name": "RoutePlannerActivity",
+      "id": "2F8A61C40D3B97E5A6C1F083",
+      "product": "Products/RoutePlannerActivity.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "RoutePlannerActivity-Info.plist",
+        "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "MARKETING_VERSION": "1.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.komronnazarov.RoutePlanner.Activity",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "SKIP_INSTALL": "YES",
         "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
         "SWIFT_EMIT_LOC_STRINGS": "YES",
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
@@ -79,7 +144,7 @@
         "CURRENT_PROJECT_VERSION": "1",
         "GENERATE_INFOPLIST_FILE": "YES",
         "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
-        "MARKETING_VERSION": "0.1",
+        "MARKETING_VERSION": "1.0",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.komronnazarov.RoutePlannerTests",
         "PRODUCT_NAME": "$(TARGET_NAME)",
         "STRING_CATALOG_GENERATE_SYMBOLS": "NO",
@@ -94,6 +159,7 @@
   ],
   "build-settings": {
     "ALWAYS_SEARCH_USER_PATHS": "NO",
+    "APP_DISPLAY_NAME": "KN Rason",
     "ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS": "YES",
     "CLANG_ANALYZER_NONNULL": "YES",
     "CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION": "YES_AGGRESSIVE",

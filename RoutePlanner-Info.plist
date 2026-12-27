@@ -3,7 +3,16 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>KN Pick</string>
+	<string>$(APP_DISPLAY_NAME)</string>
+	<key>LSApplicationQueriesSchemes</key>
+	<array>
+		<string>dgis</string>
+		<string>yandexnavi</string>
+	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Чтобы показать тебя на карте рядом с точками. Геопозиция не сохраняется.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
