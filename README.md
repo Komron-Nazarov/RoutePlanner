@@ -6,14 +6,15 @@ The app name on the home screen is set in one place, the `APP_DISPLAY_NAME` buil
 
 ## What it does
 
+The first screen asks who you are: a seller or someone who waits for an order. The colored chip in the corner always shows the current role and switches it. The seller has four tabs in the order of the working day, and a card that says what to do next.
+
 - **Shipments.** Weight, cargo fee and orders of a batch. On arrival every parcel is marked as arrived, damaged or missing. Only intact ones can go on a route.
-- **Map.** Offline 3D map of the city. Builds the order of stops, shows it next to the length of the "as typed" order, leads through the day and keeps the count of boxes in the van. The next stop is on the lock screen.
+- **Route.** Offline 3D map of the city. Builds the order of stops, shows it next to the length of the "as typed" order, leads through the day and keeps the count of boxes in the van. The next stop is on the lock screen.
 - **Orders.** Paste a message from a client, the phone and the sum are found in it. Undo, refusals, refunds.
 - **Cash.** Float, cash, transfers and the cargo fee. Count the money by hand, the app shows the difference.
+- **Tracking.** A client opens `tezroute://track/<code>` or types the code and sees the status, the van on the map, the stops before them, the time and the sum.
 
-- **Tracking.** The first screen asks who you are. A client opens `tezroute://track/<code>` or types the code and sees the status, the van on the map, the stops before them, the time and the sum.
-
-There is a demo day with made-up clients. It lives in memory and does not touch real data. The eye button on the map shows the same day as the client sees it, on one phone and without a server.
+There is a demo day with made-up clients. It lives in memory and does not touch real data. A bar on top of every screen says that it is an example and has the way out, short hints stand next to the button that is needed now. "Глазами клиента" on the map shows the same day as the client sees it, on one phone and without a server.
 
 ## How the route is built
 
