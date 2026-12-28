@@ -75,10 +75,10 @@ struct TrackingScreen: View {
                     VStack(spacing: Metrics.spacingM) {
                         if model.isOffline { offline }
                         TrackingHeadline(snapshot: snapshot)
+                        payment(snapshot)
                         if snapshot.progress.status != .refused, snapshot.progress.status != .postponed {
                             TrackingSteps(status: snapshot.progress.status)
                         }
-                        payment(snapshot)
                     }
                     .padding(Metrics.spacingL)
                     .readableWidth()
@@ -138,7 +138,7 @@ struct TrackingScreen: View {
             covered: UIEdgeInsets(top: 0, left: 24, bottom: 0, right: -24),
             onUserMove: { isMovedByHand = true }
         )
-        .overlay(alignment: .topLeading) { MapCredit().padding(Metrics.spacingM) }
+        .overlay(alignment: .topLeading) { MapCredit().dynamicTypeSize(...DynamicTypeSize.xLarge).padding(Metrics.spacingM) }
         .overlay(alignment: .bottomTrailing) {
             if isMovedByHand {
                 Button("Показать курьера и дом", systemImage: "arrow.up.left.and.arrow.down.right") {
@@ -180,14 +180,14 @@ struct TrackingScreen: View {
     /// Keeps the van and the house in the frame until the person moves the map.
     private func show(_ snapshot: TrackingSnapshot) {
         guard !isMovedByHand, let home = snapshot.destination else { return }
-        guard let van = model.glide?.path.points.last else {
-            if camera == nil || shownVan != nil { camera = CameraCommand(move: .look(home)) }
-            shownVan = nil
-            return
-        }
-        if let shownVan, shownVan.distance(to: van) < max(60, van.distance(to: home) * 0.2) { return }
+        let van = model.glide?.path.points.last
+        if let van, let shownVan, shownVan.distance(to: van) < max(60, van.distance(to: home) * 0.2) { return }
         shownVan = van
-        camera = CameraCommand(move: .overview([van, home]))
+        camera = CameraCommand(move: overview(snapshot))
+    }
+
+    private func overview(_ snapshot: TrackingSnapshot) -> CameraMove {
+        .overview([model.glide?.path.points.last, snapshot.destination].compactMap { $0 })
     }
 }
 

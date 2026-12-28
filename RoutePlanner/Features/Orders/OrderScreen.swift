@@ -30,6 +30,9 @@ struct OrderScreen: View {
                 LabeledContent("Статус", value: order.statusText)
                 if let shipment = order.shipment { LabeledContent("Партия", value: shipment.origin) }
             }
+            if let code = order.trackingCode.flatMap({ TrackingCode($0) }), let publisher = dispatcher.publisher, publisher.isOn {
+                tracking(code, publisher)
+            }
             Section("Клиент") {
                 TextField("Имя", text: $order.client).textContentType(.name)
                 TextField("Телефон", text: $order.phone).keyboardType(.phonePad)
@@ -60,9 +63,6 @@ struct OrderScreen: View {
                 } else {
                     LabeledContent("Сумма", value: order.amount.text + " сомони")
                 }
-            }
-            if let code = order.trackingCode.flatMap({ TrackingCode($0) }), let publisher = dispatcher.publisher, publisher.isOn {
-                tracking(code, publisher)
             }
             Section { actions }
             Section {
