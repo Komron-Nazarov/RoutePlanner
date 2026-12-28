@@ -5,3 +5,10 @@ DerivedData/
 build/
 .build/
 .swiftpm/
+
+# Supabase keys and local files
+Config/Secrets.xcconfig
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/

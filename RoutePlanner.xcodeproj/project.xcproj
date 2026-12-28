@@ -1,8 +1,8 @@
 {
   "default-configuration": "Release",
   "configurations": [
-    "Debug",
-    "Release",
+    { "name": "Debug", "file": "Config/App.xcconfig" },
+    { "name": "Release", "file": "Config/App.xcconfig" },
   ],
   "localizations": {
     "development": "ru",
@@ -20,9 +20,24 @@
       "version": {
         "up-to-next-major-version": "7.1.0",
       },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/supabase/supabase-swift",
+      "version": {
+        "up-to-next-major-version": "2.56.0",
+      },
     },
   ],
   "files": [
+    {
+      "kind": "group",
+      "name": "Config",
+      "path": "Config",
+      "children": [
+        { "path": "App.xcconfig" },
+        { "path": "Secrets.example.xcconfig" },
+      ],
+    },
     { "kind": "folder", "path": "RoutePlanner", "target-membership": [ "RoutePlanner" ] },
     { "kind": "folder", "path": "Shared", "target-membership": [ "RoutePlanner", "RoutePlannerActivity" ] },
     { "kind": "folder", "path": "RoutePlannerActivity", "target-membership": [ "RoutePlannerActivity" ] },
@@ -64,6 +79,10 @@
         }, {
           "package": "maplibre-gl-native-distribution",
           "product-name": "MapLibre",
+          "build-phase": { "build-phase": "frameworks" },
+        }, {
+          "package": "supabase-swift",
+          "product-name": "Supabase",
           "build-phase": { "build-phase": "frameworks" },
         },
       ],

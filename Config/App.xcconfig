@@ -1,0 +1,5 @@
+// Settings of every build. The keys come from Secrets.xcconfig, which is not in git.
+// Without that file the app builds and works, only tracking stays in the demo.
+SUPABASE_URL =
+SUPABASE_ANON_KEY =
+#include? "Secrets.xcconfig"

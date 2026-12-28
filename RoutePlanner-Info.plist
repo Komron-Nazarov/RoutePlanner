@@ -4,15 +4,34 @@
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>$(APP_DISPLAY_NAME)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).track</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>tezroute</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>dgis</string>
 		<string>yandexnavi</string>
 	</array>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Чтобы показать тебя на карте рядом с точками. Геопозиция не сохраняется.</string>
+	<string>Чтобы показать тебя на карте. Если ты включишь показ курьера, клиенты с заказом в пути увидят, где машина. После доставки точка стирается.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
+	<key>SUPABASE_ANON_KEY</key>
+	<string>$(SUPABASE_ANON_KEY)</string>
+	<key>SUPABASE_URL</key>
+	<string>$(SUPABASE_URL)</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>location</string>
+	</array>
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
