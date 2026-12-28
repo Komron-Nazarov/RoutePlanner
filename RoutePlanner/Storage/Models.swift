@@ -63,6 +63,8 @@ final class ShopOrder {
     var closedAt: Date?
     var availabilityRaw: String = Availability.onHand.rawValue
     var deliveryRaw: String = DeliveryState.waiting.rawValue
+    /// Opens this order on the client's phone. Appears when the order gets on a route.
+    var trackingCode: String?
     var shipment: Shipment?
     @Relationship(deleteRule: .nullify, inverse: \MoneyRecord.order) var records: [MoneyRecord] = []
     @Relationship(deleteRule: .cascade, inverse: \RouteStop.order) var stops: [RouteStop] = []
@@ -171,6 +173,8 @@ final class RouteStop {
     var longitude: Double = 0
     var latitude: Double = 0
     var finishedAt: Date?
+    /// «Позже»: the client was not at home.
+    var isPostponed: Bool = false
     var day: WorkDay?
     var order: ShopOrder?
     var shipment: Shipment?

@@ -30,12 +30,17 @@ enum AppTheme: String, CaseIterable {
     }
 }
 
+enum AppRole: String {
+    case seller, client
+}
+
 @MainActor
 @Observable
 final class AppSettings {
     static let speeds = [15, 20, 22, 25, 30, 40]
     static let stopMinutes = [2, 4, 6, 10, 15]
     static let retentionDays = [0, 30, 90, 365]
+    static let trackingDaysChoice = [1, 3, 7, 14, 30]
 
     var theme: AppTheme { didSet { defaults.set(theme.rawValue, forKey: Key.theme) } }
     var speed: Int { didSet { defaults.set(speed, forKey: Key.speed) } }
@@ -46,6 +51,16 @@ final class AppSettings {
     var retention: Int { didSet { defaults.set(retention, forKey: Key.retention) } }
     var showsLocation: Bool { didSet { defaults.set(showsLocation, forKey: Key.showsLocation) } }
     var usesLiveActivity: Bool { didSet { defaults.set(usesLiveActivity, forKey: Key.usesLiveActivity) } }
+    /// Empty until the first screen is passed.
+    var role: AppRole? { didSet { defaults.set(role?.rawValue, forKey: Key.role) } }
+    /// The client calls the shop here.
+    var shopPhone: String { didSet { defaults.set(shopPhone, forKey: Key.shopPhone) } }
+    /// How long the server keeps an order after it is closed.
+    var trackingDays: Int { didSet { defaults.set(trackingDays, forKey: Key.trackingDays) } }
+    /// Clients with an order on the way see where the van is.
+    var sharesLocation: Bool { didSet { defaults.set(sharesLocation, forKey: Key.sharesLocation) } }
+    /// The last order opened as a client.
+    var lastCode: String? { didSet { defaults.set(lastCode, forKey: Key.lastCode) } }
     var hasAcceptedTerms: Bool { didSet { defaults.set(hasAcceptedTerms, forKey: Key.hasAcceptedTerms) } }
 
     var schedule: Schedule { Schedule(kilometresPerHour: Double(speed), minutesPerStop: Double(minutesPerStop)) }
@@ -66,7 +81,14 @@ final class AppSettings {
         retention = number(Key.retention, Self.retentionDays, 90)
         showsLocation = defaults.bool(forKey: Key.showsLocation)
         usesLiveActivity = defaults.object(forKey: Key.usesLiveActivity) as? Bool ?? true
-        hasAcceptedTerms = defaults.bool(forKey: Key.hasAcceptedTerms)
+        let hasAcceptedTerms = defaults.bool(forKey: Key.hasAcceptedTerms)
+        self.hasAcceptedTerms = hasAcceptedTerms
+        // Before tracking everyone was a seller.
+        role = defaults.string(forKey: Key.role).flatMap(AppRole.init) ?? (hasAcceptedTerms ? .seller : nil)
+        shopPhone = defaults.string(forKey: Key.shopPhone) ?? ""
+        trackingDays = number(Key.trackingDays, Self.trackingDaysChoice, 7)
+        sharesLocation = defaults.bool(forKey: Key.sharesLocation)
+        lastCode = defaults.string(forKey: Key.lastCode)
     }
 
     func reset() {
@@ -74,6 +96,10 @@ final class AppSettings {
         shop = nil
         showsLocation = false
         retention = 90
+        shopPhone = ""
+        trackingDays = 7
+        sharesLocation = false
+        lastCode = nil
     }
 
     private enum Key {
@@ -85,6 +111,11 @@ final class AppSettings {
         static let retention = "clientDataDays"
         static let showsLocation = "showsLocation"
         static let usesLiveActivity = "usesLiveActivity"
+        static let role = "role"
+        static let shopPhone = "shopPhone"
+        static let trackingDays = "trackingDays"
+        static let sharesLocation = "sharesLocation"
+        static let lastCode = "lastTrackingCode"
         static let hasAcceptedTerms = "hasAcceptedTerms"
     }
 }

@@ -14,6 +14,9 @@ enum DemoData {
     static let shop = Coordinate(longitude: 68.7862, latitude: 38.5732)
     static let depot = Coordinate(longitude: 68.7636, latitude: 38.5616)
 
+    static let shopName = "Пример"
+    static let shopPhone = "+992 00 000 00 99"
+
     @MainActor
     static func fill(_ context: ModelContext, now: Date = .now) {
         let china = Shipment(origin: "Китай", weight: 38, fee: Money(somoni: 340), expectedAt: now, depotName: "Карго на Каххорова", depot: depot)

@@ -16,6 +16,13 @@ enum Messages {
         return "Здравствуйте! Курьер\(shop) будет около \(time). К оплате \(order.amount.text) сомони."
     }
 
+    /// The code goes next to the link: some messengers do not make links with an own scheme clickable.
+    static func tracking(order: ShopOrder, code: TrackingCode) -> String {
+        let sum = order.delivery == .waiting && order.amount > .zero ? " Сумма к оплате \(order.amount.text) сомони." : ""
+        return "Отслеживайте заказ: \(TrackingLink.url(code).absoluteString)\n\(sum.isEmpty ? "" : sum.dropFirst() + "\n")"
+            + "Если ссылка не открывается, введите в приложении \(AppInfo.displayName) код \(code.grouped)."
+    }
+
     /// Route for a courier who has no app: text with map links.
     static func route(_ stops: [RouteStop], sum: (RouteStop) -> Money) -> String {
         stops.enumerated().map { index, stop in

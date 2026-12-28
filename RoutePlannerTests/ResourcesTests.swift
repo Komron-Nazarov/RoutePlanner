@@ -21,6 +21,11 @@ struct ResourcesTests {
         #expect(Bundle.main.url(forResource: range, withExtension: "pbf") != nil)
     }
 
+    @Test func linkSchemeIsTheSameInTheAppAndInTheCode() throws {
+        let types = try #require(Bundle.main.object(forInfoDictionaryKey: "CFBundleURLTypes") as? [[String: Any]])
+        #expect(types.flatMap { $0["CFBundleURLSchemes"] as? [String] ?? [] } == [TrackingLink.scheme])
+    }
+
     @Test func roadsAroundTheShopAreConnected() async throws {
         let legs = await RoadStore.shared.legs([DemoData.shop, DemoData.depot, DemoData.shop])
         #expect(legs.count == 2)

@@ -37,6 +37,9 @@ final class Dispatcher {
     let context: ModelContext
     let settings: AppSettings
     let isDemo: Bool
+    let publisher: TrackingPublisher?
+    /// Drives the van by itself in the demo.
+    let demoCourier: DemoCourier?
 
     private(set) var legs: [RoadPath] = []
     /// The road next to the courier, where the van stands.
@@ -49,7 +52,12 @@ final class Dispatcher {
 
     var canUndo: Bool { undo != nil }
 
-    init(context: ModelContext, settings: AppSettings, isDemo: Bool) {
+    init(
+        context: ModelContext, settings: AppSettings, isDemo: Bool,
+        publisher: TrackingPublisher? = nil, demoCourier: DemoCourier? = nil
+    ) {
+        self.publisher = publisher
+        self.demoCourier = demoCourier
         self.context = context
         self.settings = settings
         self.isDemo = isDemo
@@ -76,6 +84,7 @@ final class Dispatcher {
         shipment.receivedAt = .now
         dropDraftRoute()
         save()
+        announce()
     }
 
     // MARK: Route
@@ -114,12 +123,14 @@ final class Dispatcher {
         undo = nil
         save()
         await refreshLegs()
+        announce()
     }
 
     func cancelDraft() {
         dropDraftRoute()
         save()
         legs = []
+        announce()
     }
 
     func start(float: Money) {
@@ -128,7 +139,7 @@ final class Dispatcher {
         day.startedAt = .now
         save()
         legID = UUID()
-        updateActivity()
+        announce()
     }
 
     func arrive() {
@@ -137,7 +148,7 @@ final class Dispatcher {
         day.courier = stop.coordinate
         if !legs.isEmpty { courierOnRoad = legs.removeFirst().points.last }
         save()
-        updateActivity()
+        announce()
     }
 
     // MARK: At the stop
@@ -195,8 +206,9 @@ final class Dispatcher {
         let deliveries = day.ahead.filter { $0.kind != .dropOff }
         guard deliveries.count > 1, let finish = day.ahead.last else { return }
         let positions = day.stops.map { ($0, $0.position) }
-        let courier = day.courier, wasAtStop = day.isAtStop
+        let courier = day.courier, wasAtStop = day.isAtStop, wasPostponed = stop.isPostponed
         day.isAtStop = false
+        stop.isPostponed = true
         stop.position = finish.position
         finish.position += 1
         await replanAhead(keepLast: stop)
@@ -204,6 +216,7 @@ final class Dispatcher {
             for (item, position) in positions { item.position = position }
             day.courier = courier
             day.isAtStop = wasAtStop
+            stop.isPostponed = wasPostponed
             self?.save()
         }
         await nextLeg()
@@ -216,7 +229,7 @@ final class Dispatcher {
         toss = nil
         save()
         await refreshLegs()
-        updateActivity()
+        announce()
     }
 
     // MARK: Orders
@@ -247,6 +260,7 @@ final class Dispatcher {
         addRecord(MoneyRecord(.refund, method, order.amount, order: order), to: today ?? newDay())
         undo = nil
         save()
+        announce()
     }
 
     func reopen(_ order: ShopOrder) {
@@ -255,6 +269,7 @@ final class Dispatcher {
         order.closedAt = nil
         undo = nil
         save()
+        announce()
     }
 
     func add(_ order: ShopOrder, to shipment: Shipment?) async {
@@ -275,11 +290,12 @@ final class Dispatcher {
             }
         }
         save()
-        updateActivity()
+        announce()
     }
 
     func delete(_ order: ShopOrder) async {
         let wasNext = today?.nextStop?.order === order
+        publisher?.remove(order.id)
         for stop in order.stops { context.delete(stop) }
         today?.stops.removeAll { $0.order === order }
         context.delete(order)
@@ -289,7 +305,7 @@ final class Dispatcher {
         save()
         await refreshLegs()
         if wasNext { legID = UUID() }
-        updateActivity()
+        announce()
     }
 
     func delete(_ shipment: Shipment) async {
@@ -303,6 +319,7 @@ final class Dispatcher {
         undo = nil
         save()
         await refreshLegs()
+        announce()
     }
 
     // MARK: Day
@@ -316,7 +333,7 @@ final class Dispatcher {
         toss = nil
         legs = []
         save()
-        CourierActivity.end()
+        announce()
     }
 
     func refreshLegs() async {
@@ -342,6 +359,13 @@ final class Dispatcher {
         return Dictionary(zip(stops.map(\.id), times), uniquingKeysWith: { first, _ in first })
     }
 
+    /// Tells everyone outside of the app: the lock screen and the clients.
+    func announce() {
+        updateActivity()
+        publishTracking()
+        demoCourier?.update(self)
+    }
+
     func updateActivity() {
         guard let day = today, day.isDriving, settings.usesLiveActivity, let stop = day.nextStop,
               let index = day.route.firstIndex(where: { $0 === stop }) else {
@@ -364,6 +388,43 @@ final class Dispatcher {
         case .pickup: stop.shipment.map { $0.isFeePaid ? .zero : -$0.fee } ?? .zero
         case .delivery: stop.order?.amount ?? .zero
         case .dropOff: day.total.expected
+        }
+    }
+
+    // MARK: Tracking
+
+    /// Sends what has changed for every order with a code. The same state is never sent twice.
+    func publishTracking(now: Date = .now) {
+        guard let publisher, publisher.isOn else { return }
+        let request = FetchDescriptor<ShopOrder>(predicate: #Predicate { $0.trackingCode != nil })
+        let day = today, isDriving = day?.isDriving ?? false
+        let queue = TrackingQueue(
+            ahead: (day?.ahead ?? []).map { .init(id: $0.id, orderID: $0.order?.id, isPostponed: $0.isPostponed) },
+            isDriving: isDriving, arrivals: isDriving ? arrivals(from: now) : [:]
+        )
+        let limit = now.addingTimeInterval(-Double(settings.trackingDays) * 86_400)
+        var updates: [TrackingUpdate] = []
+        for order in (try? context.fetch(request)) ?? [] {
+            if let closedAt = order.closedAt, closedAt < limit {
+                publisher.forget(order.id)
+                continue
+            }
+            guard let code = order.trackingCode.flatMap({ TrackingCode($0) }) else { continue }
+            updates.append(TrackingUpdate(
+                id: order.id, code: code,
+                progress: queue.progress(of: .init(
+                    id: order.id, availability: order.availability, delivery: order.delivery,
+                    isCarriedOver: order.stops.contains { $0.finishedAt == nil && $0.day?.closedAt != nil }
+                )),
+                amount: order.amount, payment: order.paymentMethod,
+                shopName: isDemo ? DemoData.shopName : settings.shopName,
+                shopPhone: isDemo ? DemoData.shopPhone : settings.shopPhone,
+                point: order.point, keepDays: settings.trackingDays
+            ))
+        }
+        publisher.publish(updates)
+        if !isDemo {
+            publisher.followCourier(settings.sharesLocation && updates.contains { $0.status.sharesPosition })
         }
     }
 
@@ -464,14 +525,14 @@ final class Dispatcher {
         }
         save()
         await refreshLegs()
-        updateActivity()
+        announce()
     }
 
     private func nextLeg() async {
         save()
         await refreshLegs()
         legID = UUID()
-        updateActivity()
+        announce()
     }
 
     private func newDay() -> WorkDay {
@@ -491,6 +552,10 @@ final class Dispatcher {
     private func add(_ stop: RouteStop, to day: WorkDay) {
         context.insert(stop)
         stop.day = day
+        // On the route the order gets its code, and the client can follow it.
+        if let order = stop.order, order.trackingCode == nil, publisher?.isOn == true {
+            order.trackingCode = TrackingCode.random().text
+        }
     }
 
     @discardableResult
