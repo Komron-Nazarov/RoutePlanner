@@ -2,7 +2,17 @@
 
 iOS app for the owner of a small online shop in Dushanbe. Goods arrive with a cargo company, get checked, go to clients in one trip, and in the evening the cash has to match. The client follows the order on their own phone.
 
-The app name on the home screen is set in one place, the `APP_DISPLAY_NAME` build setting.
+<p align="center">
+  <img src="docs/images/day.gif" width="270" alt="The van drives to the next stop, the count of boxes and the distance change on the way">
+</p>
+
+| Who are you | Route | Driving, dark theme | Cash | Client |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/images/roles.jpg" width="170" alt="First screen with two cards: seller and client"> | <img src="docs/images/route.jpg" width="170" alt="Route of 14 stops on the map with its length"> | <img src="docs/images/driving-dark.jpg" width="170" alt="3D map with the van and the next stop"> | <img src="docs/images/cash.jpg" width="170" alt="Cash that should be in hand"> | <img src="docs/images/client.jpg" width="170" alt="The van on the map, time and sum for the client"> |
+
+The pictures show the built-in example in the simulator, all people and orders in it are made up. The screens are in Russian.
+
+The repository `RoutePlanner` and the package `RasonCore` keep older working names, the app is called TezRoute. The name on the home screen is set in one place, the `APP_DISPLAY_NAME` build setting.
 
 ## What it does
 
@@ -55,9 +65,9 @@ Without keys everything works except tracking on a second phone.
 
 ## Run
 
-Xcode 27, iOS 17 or later. Open `RoutePlanner.xcodeproj` and run. MapLibre and supabase-swift are loaded by Swift Package Manager.
+Xcode 27, iPhone with iOS 17 or later. Open `RoutePlanner.xcodeproj` and run. MapLibre and supabase-swift are loaded by Swift Package Manager.
 
-Tests: `⌘U` for the app, `swift test` in `Packages/RasonCore` for the logic.
+Tests: `⌘U` for the app, `swift test` in `Packages/RasonCore` for the logic. GitHub Actions runs both on every push to `main` and on pull requests.
 
 ## Limits
 
@@ -71,6 +81,6 @@ Tests: `⌘U` for the app, `swift test` in `Packages/RasonCore` for the logic.
 
 ## Data and licences
 
-Map data © OpenStreetMap contributors and Overture Maps Foundation, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Map engine [MapLibre Native](https://github.com/maplibre/maplibre-native), BSD 2-Clause. Labels use Inter, OFL 1.1. [supabase-swift](https://github.com/supabase/supabase-swift), MIT.
+The code is under the [MIT license](LICENSE). It covers the code only, the map data, the map engine, the font and the libraries keep their own licences.
 
-The older version of this project, picking routes in a warehouse, is in the `warehouse` branch.
+Map data © OpenStreetMap contributors and Overture Maps Foundation, [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). Map engine [MapLibre Native](https://github.com/maplibre/maplibre-native), BSD 2-Clause. Labels use Inter, OFL 1.1. [supabase-swift](https://github.com/supabase/supabase-swift), MIT.
