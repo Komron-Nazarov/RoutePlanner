@@ -185,6 +185,9 @@ struct DayRows: View {
             if total.refundsCash > .zero {
                 row("arrow.uturn.backward", Theme.danger, Theme.onAccent, "Возвраты", (-total.refundsCash).text)
             }
+            if total.ownMoney > .zero {
+                row("person.fill", Theme.surfaceSecondary, Theme.textPrimary, "Доплачено из своих", total.ownMoney.signedText)
+            }
             row("iphone", Theme.delivery, Theme.onAccent, "Переводы, не в кассе", total.transfers.text)
         }
         .card()

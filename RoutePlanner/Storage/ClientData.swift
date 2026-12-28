@@ -28,7 +28,7 @@ enum ClientData {
         }
         struct Day: Encodable {
             let date: Date
-            let float, expected: Double
+            let float, expected, ownMoney: Double
             let counted: Double?
         }
 
@@ -54,7 +54,11 @@ enum ClientData {
                 .init(origin: $0.origin, depot: $0.depotName, kilograms: $0.weight, fee: somoni($0.fee), expectedAt: $0.expectedAt)
             },
             days: try context.fetch(FetchDescriptor<WorkDay>(sortBy: [SortDescriptor(\.createdAt)])).map {
-                .init(date: $0.createdAt, float: somoni($0.float), expected: somoni($0.total.expected), counted: $0.counted.map(somoni))
+                let total = $0.total
+                return .init(
+                    date: $0.createdAt, float: somoni(total.float), expected: somoni(total.expected),
+                    ownMoney: somoni(total.ownMoney), counted: total.counted.map(somoni)
+                )
             }
         )
         let encoder = JSONEncoder()

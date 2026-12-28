@@ -42,6 +42,22 @@ import Testing
         #expect(total.expected == Money(somoni: 1_870))
         #expect(total.difference == Money(somoni: -20))
         #expect(total.transfers == Money(somoni: 800))
+        #expect(total.ownMoney == .zero)
+    }
+
+    @Test func refundWithoutCashIsPaidFromOwnMoney() {
+        let total = DayTotal(float: .zero, entries: [CashEntry(.refund, .cash, Money(somoni: 180))], counted: .zero)
+        #expect(total.expected == .zero)
+        #expect(total.ownMoney == Money(somoni: 180))
+        #expect(total.difference == .zero)
+    }
+
+    @Test func feeAboveTheCashIsPaidFromOwnMoney() {
+        let entries = [CashEntry(.payment, .cash, Money(somoni: 50)), CashEntry(.cargoFee, .cash, Money(somoni: 340))]
+        let total = DayTotal(float: Money(somoni: 100), entries: entries, counted: Money(somoni: 20))
+        #expect(total.expected == .zero)
+        #expect(total.ownMoney == Money(somoni: 190))
+        #expect(total.difference == Money(somoni: 20))
     }
 
     @Test func cargoPaidByTransferLeavesCashAlone() {

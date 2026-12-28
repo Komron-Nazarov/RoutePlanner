@@ -46,6 +46,10 @@ public struct DayTotal: Equatable, Sendable {
         refundsCash = sum(.refund, .cash)
     }
 
-    public var expected: Money { float + cash - cargoCash - refundsCash }
+    /// A wallet cannot hold less than nothing: what it lacked was paid from the owner's own money.
+    public var expected: Money { max(balance, .zero) }
+    public var ownMoney: Money { max(-balance, .zero) }
     public var difference: Money? { counted.map { $0 - expected } }
+
+    private var balance: Money { float + cash - cargoCash - refundsCash }
 }
