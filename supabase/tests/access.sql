@@ -91,7 +91,8 @@ reset role;
 select test.ok((select bool_and(payload = '{}' and event = 'changed' and not private and topic like 'track:%') and count(*) > 0 from realtime.sent), 'signals carry no data');
 
 -- Expiry.
-select test.ok((select bool_and(expires_at between now() + interval '6 days' and now() + interval '8 days') from public.tracking_orders), 'kept for 7 days by default');
+select test.ok((select expires_at between now() + interval '6 days' and now() + interval '8 days' from public.tracking_orders where status = 'delivered'), 'closed order is kept for 7 days by default');
+select test.ok((select bool_and(expires_at > now() + interval '29 days') from public.tracking_orders where status <> 'delivered'), 'open order is kept for 30 days');
 alter table public.tracking_orders disable trigger user;
 update public.tracking_orders set expires_at = now() - interval '1 minute' where tracking_code = 'AAAA2222BBBB';
 update public.tracking_orders set expires_at = now() - interval '2 days' where tracking_code = 'CCCC3333DDDD';

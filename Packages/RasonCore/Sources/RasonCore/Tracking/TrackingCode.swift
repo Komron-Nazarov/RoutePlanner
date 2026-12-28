@@ -8,12 +8,13 @@
 import Foundation
 
 /// The secret that opens one order. Made on the phone, so it can be shared without a network.
-public struct TrackingCode: Hashable, Sendable {
+public struct TrackingCode: Hashable, Identifiable, Sendable {
     public static let length = 12
     /// No 0, O, 1, I and L: they are easy to mix up when a code is read out loud.
     public static let alphabet = Array("23456789ABCDEFGHJKMNPQRSTUVWXYZ")
 
     public let text: String
+    public var id: String { text }
 
     /// The system generator is cryptographically secure on Apple platforms.
     public static func random() -> TrackingCode {

@@ -70,7 +70,10 @@ create function public.tracking_orders_stamp() returns trigger
 language plpgsql set search_path = '' as $$
 begin
     new.updated_at := now();
-    new.expires_at := now() + make_interval(days => new.keep_days);
+    -- The seller's choice counts from the end of the order. An open one waits longer.
+    new.expires_at := now() + make_interval(
+        days => case when new.status in ('delivered', 'refused') then new.keep_days else 30 end
+    );
     return new;
 end $$;
 

@@ -186,6 +186,8 @@ public enum TrackingError: Error, Equatable, Sendable {
     case rejected
     /// Broken on the server side, worth another try.
     case unavailable
+    /// The server is there, but the project on it is not finished.
+    case anonymousSignInIsOff, tablesAreMissing
 }
 
 /// The seller writes, the client reads. The app has two versions: a real server and one in memory for the demo.
