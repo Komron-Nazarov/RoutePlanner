@@ -396,8 +396,12 @@ final class Dispatcher {
     /// Sends what has changed for every order with a code. The same state is never sent twice.
     func publishTracking(now: Date = .now) {
         guard let publisher, publisher.isOn else { return }
-        let request = FetchDescriptor<ShopOrder>(predicate: #Predicate { $0.trackingCode != nil })
         let day = today, isDriving = day?.isDriving ?? false
+        // On the route the order gets its code. Also when the route is older than the keys.
+        let newcomers = (day?.ahead ?? []).compactMap(\.order).filter { $0.trackingCode == nil }
+        for order in newcomers { order.trackingCode = TrackingCode.random().text }
+        if !newcomers.isEmpty { save() }
+        let request = FetchDescriptor<ShopOrder>(predicate: #Predicate { $0.trackingCode != nil })
         let queue = TrackingQueue(
             ahead: (day?.ahead ?? []).map { .init(id: $0.id, orderID: $0.order?.id, isPostponed: $0.isPostponed) },
             isDriving: isDriving, arrivals: isDriving ? arrivals(from: now) : [:]
@@ -552,10 +556,6 @@ final class Dispatcher {
     private func add(_ stop: RouteStop, to day: WorkDay) {
         context.insert(stop)
         stop.day = day
-        // On the route the order gets its code, and the client can follow it.
-        if let order = stop.order, order.trackingCode == nil, publisher?.isOn == true {
-            order.trackingCode = TrackingCode.random().text
-        }
     }
 
     @discardableResult

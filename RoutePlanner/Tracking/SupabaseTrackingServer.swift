@@ -120,11 +120,20 @@ final class SupabaseTrackingServer: TrackingServer {
     /// One account for this phone. A saved session is never replaced only because the network is down.
     private actor SignIn {
         private var running: Task<Void, Error>?
+        private var failedAt = Date.distantPast
 
         func run(_ client: SupabaseClient) async throws {
             if client.auth.currentSession != nil { return }
             if let running { return try await running.value }
-            let task = Task { _ = try await client.auth.signInAnonymously() }
+            // One account a minute at most, if the keychain does not keep it.
+            guard Date.now.timeIntervalSince(failedAt) > 60 else { throw TrackingError.unavailable }
+            let task = Task {
+                _ = try await client.auth.signInAnonymously()
+                // Without a saved session the next request would go out as a stranger and be refused for good.
+                guard client.auth.currentSession == nil else { return }
+                failedAt = .now
+                throw TrackingError.unavailable
+            }
             running = task
             defer { running = nil }
             try await task.value

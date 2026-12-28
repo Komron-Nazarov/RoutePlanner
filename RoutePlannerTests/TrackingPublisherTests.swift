@@ -312,6 +312,16 @@ struct TrackingPublisherTests {
         #expect(off.today?.route.compactMap(\.order).allSatisfy { $0.trackingCode == nil } == true)
     }
 
+    @Test func routeStartedBeforeTheKeysGetsCodesLater() async throws {
+        let off = Dispatcher(context: container.mainContext, settings: settings, isDemo: false)
+        try await off.buildRoute()
+        off.start(float: .zero)
+        await dispatcher.refreshLegs()
+        dispatcher.announce()
+        try await settle()
+        #expect(await server.rows.count == off.today?.route.compactMap(\.order).count)
+    }
+
     @Test func messageHasTheLinkTheCodeAndTheSum() throws {
         let order = ShopOrder(client: "", phone: "", landmark: "", point: nil, amount: Money(somoni: 240))
         let text = Messages.tracking(order: order, code: try #require(TrackingCode("AB23CD45EF67")))
