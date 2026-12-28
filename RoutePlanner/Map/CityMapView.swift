@@ -182,7 +182,9 @@ final class CityMapController: NSObject {
             var coordinates = points.map(\.location)
             return MLNPolylineFeature(coordinates: &coordinates, count: UInt(coordinates.count))
         }
-        source(.route)?.shape = MLNShapeCollectionFeature(shapes: lines)
+        let shape = MLNShapeCollectionFeature(shapes: lines)
+        source(.route)?.shape = shape
+        if passed == nil { source(.routeRoom)?.shape = shape }
     }
 
     private func drawModels() {
@@ -419,6 +421,7 @@ final class CityMapController: NSObject {
 extension CityMapController: @preconcurrency MLNMapViewDelegate {
     func mapView(_ mapView: MLNMapView, didFinishLoading style: MLNStyle) {
         MapStyle.addLiveSources(to: style)
+        style.setImage(PinImage.clear, forName: MapStyle.Source.routeRoom.rawValue)
         isStyleReady = true
         needsHighlight = true
         shownScene = nil

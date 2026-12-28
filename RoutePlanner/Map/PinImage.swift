@@ -33,6 +33,9 @@ enum PinImage {
         "\(pin.kind.rawValue)-\(pin.number ?? 0)-\(pin.state)"
     }
 
+    /// Holds the room for the route line, nothing is drawn.
+    static var clear: UIImage { UIGraphicsImageRenderer(size: CGSize(width: 20, height: 20)).image { _ in } }
+
     @MainActor
     static func make(_ pin: CityScene.Pin, isDark: Bool) -> UIImage {
         let size: CGFloat = switch pin.state {

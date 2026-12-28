@@ -11,7 +11,7 @@ import Foundation
 /// Builds the offline map style: vector tiles, glyphs and layers are all inside the app.
 enum MapStyle {
     enum Source: String, CaseIterable {
-        case route, highlight, depot, pins, van, boxes
+        case route, routeRoom = "route-room", highlight, depot, pins, van, boxes
 
         /// Moves every frame, so it is added in code: only there a source can update without a delay.
         var isLive: Bool { self == .van || self == .boxes }
@@ -76,6 +76,14 @@ enum MapStyle {
                     "symbol-sort-key": ["-", 0, ["get", "c"]] as [Any], "symbol-spacing": 320
                 ] as [String: Any],
                 "paint": ["text-color": palette.text, "text-halo-color": palette.halo, "text-halo-width": 1.6] as [String: Any]
+            ],
+            // Invisible marks along the route. They take their place first, so no street name lands on the line.
+            [
+                "id": Source.routeRoom.rawValue, "type": "symbol", "source": Source.routeRoom.rawValue,
+                "layout": [
+                    "symbol-placement": "line", "symbol-spacing": 12, "icon-image": Source.routeRoom.rawValue,
+                    "icon-allow-overlap": true, "icon-padding": 0
+                ] as [String: Any]
             ],
             blocks(.highlight), blocks(.depot),
             [
