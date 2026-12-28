@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core logic
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+        working-directory: Packages/RasonCore
+
+  app:
+    name: App
+    runs-on: xcode-27
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test in the simulator
+        run: >
+          xcodebuild test
+          -project RoutePlanner.xcodeproj
+          -scheme RoutePlanner
+          -destination "platform=iOS Simulator,name=iPhone 18 Pro,OS=27.2"
+          CODE_SIGN_IDENTITY=-
