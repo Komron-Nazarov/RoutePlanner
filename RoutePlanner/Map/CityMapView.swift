@@ -40,6 +40,19 @@ struct CityMapView: UIViewRepresentable {
     }
 }
 
+/// The style can be ready before the map has a size. Then the first camera move has to wait for the size.
+private final class SizedMapView: MLNMapView {
+    var onResize: () -> Void = {}
+    private var size = CGSize.zero
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        guard bounds.size != size else { return }
+        size = bounds.size
+        onResize()
+    }
+}
+
 /// Owns the map: puts the scene into the style sources and moves the van and the camera.
 @MainActor
 final class CityMapController: NSObject {
@@ -90,7 +103,9 @@ final class CityMapController: NSObject {
     }
 
     func makeMap() -> MLNMapView {
-        map = MLNMapView(frame: .zero)
+        let map = SizedMapView(frame: .zero)
+        map.onResize = { [weak self] in if self?.isStyleReady == true { self?.show() } }
+        self.map = map
         map.delegate = self
         map.logoView.isHidden = true
         map.attributionButton.isHidden = true
