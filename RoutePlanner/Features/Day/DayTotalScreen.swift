@@ -9,6 +9,32 @@ import RasonCore
 import SwiftData
 import SwiftUI
 
+/// The tab with the money of today and of the past days.
+struct CashScreen: View {
+    @Environment(SellerNavigation.self) private var navigation
+    @Query private var days: [WorkDay]
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if days.contains(where: { $0.closedAt != nil || $0.startedAt != nil || !$0.records.isEmpty }) {
+                    DayTotalScreen(isClosing: false)
+                } else {
+                    EmptyTab(
+                        title: "Касса пуста", symbol: "banknote",
+                        text: "Здесь видно, сколько денег должно быть в руках. Касса начнётся с первого маршрута или оплаты.",
+                        button: "К маршруту"
+                    ) { navigation.tab = .map }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .screenBackground()
+                }
+            }
+            .navigationTitle("Касса")
+            .toolbar { RoleToolbarItem(role: .seller) }
+        }
+    }
+}
+
 struct DayTotalScreen: View {
     let isClosing: Bool
 
@@ -29,7 +55,7 @@ struct DayTotalScreen: View {
                     count(expected: total.expected)
                     DayRows(total: total)
                 } else {
-                    ContentUnavailableView("День ещё не начат", systemImage: "banknote", description: Text("Касса появится с первой оплатой или маршрутом."))
+                    ContentUnavailableView("День ещё не начат", systemImage: "banknote", description: Text("Касса начнётся с маршрута или оплаты."))
                 }
                 if !isClosing { history }
             }
@@ -38,12 +64,12 @@ struct DayTotalScreen: View {
         }
         .scrollDismissesKeyboard(.interactively)
         .screenBackground()
-        .navigationTitle("Итог дня")
-        .navigationBarTitleDisplayMode(.inline)
+        .navigationTitle("Касса")
+        .navigationBarTitleDisplayMode(isClosing ? .inline : .automatic)
         .toolbar { if isClosing { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } } }
         .bottomActions {
             if day != nil {
-                Button { isConfirming = true } label: { Label("Закрыть день", systemImage: "checkmark") }
+                Button { isConfirming = true } label: { Label(counted == nil ? "Впиши, сколько в руках" : "Закрыть день", systemImage: "checkmark") }
                     .buttonStyle(.filled(.money))
                     .disabled(counted == nil)
             }

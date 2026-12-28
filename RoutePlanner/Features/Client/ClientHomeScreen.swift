@@ -14,7 +14,6 @@ struct ClientHomeScreen: View {
     @Environment(AppSettings.self) private var settings
     @State private var text = ""
     @State private var isWrong = false
-    @State private var document: LegalDocument?
     @FocusState private var isTyping: Bool
 
     var body: some View {
@@ -24,31 +23,23 @@ struct ClientHomeScreen: View {
                     Text("Где мой заказ?").font(.largeTitle.bold()).foregroundStyle(Theme.textPrimary)
                     entry
                     if let code = settings.lastCode.flatMap({ TrackingCode($0) }) { recent(code) }
-                    if case .failure(let problem) = model.keys { noKeys(problem) }
+                    if case .failure(let problem) = model.keys {
+                        Label(problem.text, systemImage: "key.fill").font(Typography.caption).foregroundStyle(Theme.textSecondary).card()
+                    }
+                    ExampleButton(side: .client)
                 }
                 .padding(Metrics.spacingL)
                 .readableWidth()
             }
             .scrollDismissesKeyboard(.interactively)
             .screenBackground()
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu("Ещё", systemImage: "ellipsis.circle") {
-                        Button("Я продавец", systemImage: "shippingbox") { settings.role = .seller }
-                        Button("Посмотреть на примере", systemImage: "play.circle") { model.open(demo: true) }
-                        ForEach(LegalDocument.allCases) { item in Button(item.title) { document = item } }
-                    }
-                }
-            }
-            .sheet(item: $document) { document in
-                NavigationStack { LegalScreen(document: document).toolbar { CloseButton() } }
-            }
+            .toolbar { RoleToolbarItem(role: .client) }
         }
     }
 
     private var entry: some View {
         VStack(alignment: .leading, spacing: Metrics.spacingM) {
-            Text("Вставьте код или всё сообщение от магазина").font(Typography.body).foregroundStyle(Theme.textPrimary)
+            Text("Код есть в сообщении от магазина. Вставьте его или всё сообщение целиком.").font(Typography.body).foregroundStyle(Theme.textPrimary)
             TextField("AB23 CD45 EF67", text: $text, axis: .vertical)
                 .font(Typography.bodyStrong.monospaced())
                 .lineLimit(1...4)
@@ -101,16 +92,6 @@ struct ClientHomeScreen: View {
         .buttonStyle(.plain)
     }
 
-    private func noKeys(_ problem: TrackingKeys.Problem) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.spacingM) {
-            Label(problem.text, systemImage: "key.fill")
-                .font(Typography.caption)
-                .foregroundStyle(Theme.textSecondary)
-            Button("Посмотреть на примере") { model.open(demo: true) }.buttonStyle(.filled(.soft))
-        }
-        .card()
-    }
-
     private func open() {
         guard let code = TrackingCode(anywhereIn: text) else {
             isWrong = !text.isEmpty
@@ -140,7 +121,7 @@ struct OpenedOrder: View {
                 } actions: {
                     Button("Посмотреть на примере") {
                         dismiss()
-                        model.open(demo: true)
+                        model.openExample(as: .client)
                     }
                     .buttonStyle(.bordered)
                 }
@@ -155,11 +136,13 @@ struct OpenedOrder: View {
 struct ClientEyes: View {
     let order: ShopOrder
     let code: TrackingCode
+    /// No seller behind this screen to go back to.
+    var isAlone = false
     @Environment(AppModel.self) private var model
 
     var body: some View {
         if let session = model.session, let server = session.tracking {
-            TrackingScreen(code: code, server: server, isDemo: true)
+            TrackingScreen(code: code, server: server, example: isAlone ? .alone : .overSeller)
                 .onAppear { session.dispatcher.demoCourier?.play(until: order) }
                 .onDisappear { session.dispatcher.demoCourier?.pause() }
         }

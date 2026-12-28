@@ -60,6 +60,7 @@ final class DemoCourier {
         playing = Task { [weak self] in
             while !Task.isCancelled, order.delivery == .waiting {
                 try? await Task.sleep(for: .milliseconds(200))
+                if Task.isCancelled { return }
                 guard let dispatcher = self?.dispatcher, let day = dispatcher.today, day.isAtStop, let stop = day.nextStop else { continue }
                 if stop.kind == .dropOff { return }
                 try? await Task.sleep(for: .seconds(stop.order === order ? 3 : 1.4))
@@ -71,6 +72,13 @@ final class DemoCourier {
                 }
             }
         }
+    }
+
+    /// The example is closed: nothing may touch its data after this.
+    func stop() {
+        pause()
+        driving?.cancel()
+        dispatcher = nil
     }
 
     func pause() {

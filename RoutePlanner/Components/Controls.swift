@@ -177,18 +177,6 @@ struct MoneyField: View {
     }
 }
 
-struct DemoTag: View {
-    var body: some View {
-        Text("демо")
-            .font(Typography.small.bold())
-            .foregroundStyle(Theme.background)
-            .padding(.horizontal, Metrics.spacingS)
-            .padding(.vertical, Metrics.spacingXS)
-            .background(Theme.textPrimary, in: .rect(cornerRadius: Metrics.spacingS))
-            .accessibilityLabel("Демо-режим, данные вымышленные")
-    }
-}
-
 enum Format {
     /// Never breaks in the middle of the number.
     static func phone(_ text: String) -> String {

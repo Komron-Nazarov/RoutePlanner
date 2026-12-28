@@ -20,11 +20,17 @@ struct RootView: View {
     var body: some View {
         ZStack {
             if let session = model.session {
-                if model.isDemo || settings.role == .seller {
-                    MainTabs()
-                        .modelContainer(session.container)
-                        .environment(session.dispatcher)
-                        .id(session.id)
+                if model.isDemo, model.exampleSide == .client {
+                    ClientExample().id(session.id)
+                } else if model.isDemo || settings.role == .seller {
+                    VStack(spacing: 0) {
+                        if model.isDemo { ExampleBar() }
+                        MainTabs(navigation: model.navigation)
+                    }
+                    .modelContainer(session.container)
+                    .environment(session.dispatcher)
+                    .environment(model.navigation)
+                    .id(session.id)
                 } else if settings.role == .client {
                     ClientHomeScreen()
                 } else {
@@ -75,34 +81,57 @@ struct RootView: View {
     }
 }
 
+/// The tabs follow the working day from left to right.
 struct MainTabs: View {
-    enum Tab { case shipments, map, orders }
-
-    @State private var tab = Tab.map
+    @Bindable var navigation: SellerNavigation
+    @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        TabView(selection: $tab) {
-            ShipmentsScreen(openMap: { tab = .map })
+        TabView(selection: $navigation.tab) {
+            ShipmentsScreen()
                 .tabItem { Label("Поставки", systemImage: "shippingbox") }
-                .tag(Tab.shipments)
-            MapScreen(openOrders: { tab = .orders }, openShipments: { tab = .shipments })
-                .tabItem { Label("Карта", systemImage: "map") }
-                .tag(Tab.map)
-            OrdersScreen(openMap: { tab = .map })
+                .tag(SellerNavigation.Tab.shipments)
+            OrdersScreen()
                 .tabItem { Label("Заказы", systemImage: "list.bullet") }
-                .tag(Tab.orders)
+                .tag(SellerNavigation.Tab.orders)
+            MapScreen()
+                .tabItem { Label("Маршрут", systemImage: "map") }
+                .tag(SellerNavigation.Tab.map)
+            CashScreen()
+                .tabItem { Label("Касса", systemImage: "banknote") }
+                .tag(SellerNavigation.Tab.cash)
+        }
+        .sheet(item: $navigation.sheet) { content($0) }
+    }
+
+    @ViewBuilder private func content(_ sheet: SellerNavigation.Sheet) -> some View {
+        switch sheet {
+        case .shop:
+            NavigationStack {
+                PointPicker(title: "Магазин", start: settings.shop) { settings.shop = $0 }
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { navigation.sheet = nil } } }
+            }
+        case .newOrder: NewOrderScreen(shipment: nil)
+        case .newShipment: ShipmentForm(shipment: nil)
+        case .receive(let shipment): NavigationStack { ShipmentScreen(shipment: shipment).toolbar { CloseButton() } }
+        case .order(let order): NavigationStack { OrderScreen(order: order).toolbar { CloseButton() } }
         }
     }
 }
 
 struct SplashView: View {
     var body: some View {
-        VStack(spacing: Metrics.spacingXL) {
-            AppMark(size: Metrics.splashIcon)
+        VStack(spacing: Metrics.spacingS) {
+            AppMark(size: Metrics.splashIcon).padding(.bottom, Metrics.spacingM)
+            Text(AppInfo.displayName)
+                .font(Typography.appName)
+                .foregroundStyle(Theme.textPrimary)
             Text(AppInfo.signature)
                 .font(Typography.signature)
                 .foregroundStyle(Theme.textSecondary)
         }
+        .multilineTextAlignment(.center)
+        .padding(Metrics.spacingL)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background.ignoresSafeArea())
         .accessibilityElement(children: .ignore)

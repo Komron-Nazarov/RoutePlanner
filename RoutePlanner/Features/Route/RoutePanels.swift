@@ -9,55 +9,41 @@ import RasonCore
 import SwiftUI
 
 struct IdlePanel: View {
+    let next: NextAction
     let toReceive: Shipment?
     let readyCount: Int
-    let receive: (Shipment) -> Void
+    let hint: ExampleHint?
     let build: () -> Void
-    let openShipments: () -> Void
-    let openOrders: () -> Void
+    let perform: (NextAction) -> Void
 
     @Environment(Dispatcher.self) private var dispatcher
-    @State private var isPickingShop = false
-    @Environment(AppSettings.self) private var settings
 
     var body: some View {
-        if dispatcher.shop == nil {
-            message("Где твой магазин?", "Отсюда начнётся маршрут, сюда вернутся деньги.")
-            Button { isPickingShop = true } label: { Label("Поставить точку магазина", systemImage: "mappin") }
-                .buttonStyle(.filled(.money))
-                .sheet(isPresented: $isPickingShop) {
-                    NavigationStack {
-                        PointPicker(title: "Магазин", start: nil) { settings.shop = $0 }
-                            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { isPickingShop = false } } }
-                    }
-                }
-        } else if toReceive == nil, readyCount == 0 {
-            message("Везти пока нечего", "Готовые заказы с точкой на карте появятся здесь.")
-            HStack(spacing: Metrics.spacingM) {
-                Button("Поставки", action: openShipments).buttonStyle(.filled(.soft))
-                Button("Заказы", action: openOrders).buttonStyle(.filled(.delivery))
-            }
-        } else {
+        StepStrip(current: next.step)
+        if next == .receive || next == .buildRoute {
             HStack(spacing: Metrics.spacingM) {
                 if let toReceive { tile(.pickup, toReceive.orders.count, "Посылок в партии") }
                 tile(.delivery, readyCount, "Готово к доставке")
             }
-            if let toReceive {
-                Button { receive(toReceive) } label: { Label("Принять партию", systemImage: "shippingbox.fill") }
-                    .buttonStyle(.filled(.pickup))
-            }
-            if readyCount > 0 {
-                Button(action: build) {
-                    if dispatcher.isPlanning {
-                        ProgressView().tint(Theme.onAccent)
-                    } else {
-                        Label("Построить маршрут", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                    }
-                }
-                .buttonStyle(.filled(toReceive == nil ? .delivery : .soft))
-                .disabled(dispatcher.isPlanning)
-            }
+        } else {
+            message(next.title, next.detail)
         }
+        if let hint { HintBubble(hint: hint) }
+        if next != .buildRoute {
+            Button { perform(next) } label: { Label(next.button, systemImage: next.symbol) }.buttonStyle(.filled(next.kind))
+        }
+        if readyCount > 0 {
+            Button(action: build) {
+                if dispatcher.isPlanning {
+                    ProgressView().tint(Theme.onAccent)
+                } else {
+                    Label(next == .buildRoute ? "Построить маршрут" : "Построить без партии", systemImage: NextAction.buildRoute.symbol)
+                }
+            }
+            .buttonStyle(.filled(next == .buildRoute ? .delivery : .soft))
+            .disabled(dispatcher.isPlanning)
+        }
+        if next == .addOrder, !dispatcher.isDemo { ExampleButton() }
     }
 
     private func message(_ title: String, _ text: String) -> some View {
@@ -86,6 +72,7 @@ struct IdlePanel: View {
 struct DraftPanel: View {
     let day: WorkDay
     @Binding var isExpanded: Bool
+    let hint: ExampleHint?
     let look: (RouteStop) -> Void
     let start: () -> Void
 
@@ -96,20 +83,28 @@ struct DraftPanel: View {
 
     var body: some View {
         PanelHandle(isExpanded: $isExpanded)
-        Grid(horizontalSpacing: Metrics.spacingM, verticalSpacing: Metrics.spacingS) {
-            GridRow {
-                ProgressLine(part: 1, color: Theme.done)
-                Text(Format.kilometres(day.metresBefore)).strikethrough().foregroundStyle(Theme.textSecondary)
-                    .gridColumnAlignment(.trailing)
+        StepStrip(current: .route)
+        if plan.savedPercent > 0 {
+            Grid(horizontalSpacing: Metrics.spacingM, verticalSpacing: Metrics.spacingS) {
+                GridRow {
+                    ProgressLine(part: 1, color: Theme.done)
+                    Text(Format.kilometres(day.metresBefore)).strikethrough().foregroundStyle(Theme.textSecondary)
+                        .gridColumnAlignment(.trailing)
+                }
+                GridRow {
+                    ProgressLine(part: day.metresBefore > 0 ? day.metresAfter / day.metresBefore : 1)
+                    Text(Format.kilometres(day.metresAfter)).font(Typography.title).foregroundStyle(Theme.textPrimary)
+                }
             }
-            GridRow {
-                ProgressLine(part: day.metresBefore > 0 ? day.metresAfter / day.metresBefore : 1)
-                Text(Format.kilometres(day.metresAfter)).font(Typography.title).foregroundStyle(Theme.textPrimary)
-            }
+            .font(Typography.bodyStrong.monospacedDigit())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Маршрут \(Format.kilometres(day.metresAfter)), по списку было бы \(Format.kilometres(day.metresBefore))")
+        } else {
+            Text(Format.kilometres(day.metresAfter))
+                .font(Typography.title.monospacedDigit())
+                .foregroundStyle(Theme.textPrimary)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .font(Typography.bodyStrong.monospacedDigit())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Маршрут \(Format.kilometres(day.metresAfter)), по списку было бы \(Format.kilometres(day.metresBefore))")
         ViewThatFits(in: .horizontal) {
             HStack {
                 length
@@ -123,12 +118,14 @@ struct DraftPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         if isExpanded { StopList(day: day, look: look) }
+        if let hint { HintBubble(hint: hint) }
         HStack(spacing: Metrics.spacingM) {
             ShareLink(item: Messages.route(day.route) { dispatcher.sum(at: $0, in: day) }) {
-                Label("Отправить курьеру", systemImage: "square.and.arrow.up").labelStyle(.iconOnly)
+                CaptionedIcon(title: "Курьеру", symbol: "square.and.arrow.up")
             }
             .buttonStyle(.filled(.soft))
-            .frame(width: Metrics.buttonHeight)
+            .frame(width: 96)
+            .accessibilityLabel("Отправить маршрут курьеру")
             Button(action: start) { Label("Поехали", systemImage: "play.fill") }.buttonStyle(.filled(.delivery))
         }
     }
@@ -155,6 +152,7 @@ struct StopPanel: View {
     let day: WorkDay
     let metresLeft: Double?
     @Binding var isExpanded: Bool
+    let hint: ExampleHint?
     let look: (RouteStop) -> Void
     let arrive: () -> Void
     let count: () -> Void
@@ -171,6 +169,7 @@ struct StopPanel: View {
             PanelHandle(isExpanded: $isExpanded)
             header(stop)
             if isExpanded { StopList(day: day, look: look) }
+            if let hint { HintBubble(hint: hint) }
             if day.isAtStop { actions(stop) } else { road(stop) }
         }
     }
@@ -217,17 +216,17 @@ struct StopPanel: View {
             HStack(spacing: Metrics.spacingS) {
                 if let order = stop.order {
                     if let url = order.phoneURL {
-                        small("Позвонить клиенту", "phone.fill") { openURL(url) }
+                        small("Позвонить", "phone.fill") { openURL(url) }
                     }
                     ShareLink(item: Messages.client(order: order, arrival: arrival, shopName: settings.shopName)) {
-                        Label("Сообщить время клиенту", systemImage: "paperplane.fill").labelStyle(.iconOnly)
+                        CaptionedIcon(title: "Написать", symbol: "paperplane.fill")
                     }
                     .buttonStyle(.filled(.soft))
-                    .frame(width: Metrics.buttonHeight)
+                    .accessibilityLabel("Сообщить клиенту время")
                 }
-                small("Открыть в навигаторе", "arrow.triangle.turn.up.right.diamond.fill") { isChoosingNavigator = true }
-                Button(action: arrive) { Text("Я на месте") }.buttonStyle(.filled(.dark))
+                small("Навигатор", "arrow.triangle.turn.up.right.diamond.fill") { isChoosingNavigator = true }
             }
+            Button(action: arrive) { Text("Я на месте") }.buttonStyle(.filled(.delivery))
         }
         .confirmationDialog("Чем вести по дороге?", isPresented: $isChoosingNavigator, titleVisibility: .visible) {
             ForEach(Navigator.allCases) { navigator in
@@ -239,9 +238,7 @@ struct StopPanel: View {
     }
 
     private func small(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) { Label(title, systemImage: symbol).labelStyle(.iconOnly) }
-            .buttonStyle(.filled(.soft))
-            .frame(width: Metrics.buttonHeight)
+        Button(action: action) { CaptionedIcon(title: title, symbol: symbol) }.buttonStyle(.filled(.soft))
     }
 
     @ViewBuilder private func actions(_ stop: RouteStop) -> some View {
@@ -286,6 +283,19 @@ struct StopPanel: View {
             Label(title, systemImage: symbol)
         }
         .buttonStyle(.filled(kind, height: height))
+    }
+}
+
+/// An icon alone is a riddle, so the word is under it.
+struct CaptionedIcon: View {
+    let title: String
+    let symbol: String
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Image(systemName: symbol).font(.system(size: 17, weight: .bold)).accessibilityHidden(true)
+            Text(title).font(Typography.small.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+        }
     }
 }
 

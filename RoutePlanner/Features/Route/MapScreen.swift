@@ -10,10 +10,8 @@ import SwiftData
 import SwiftUI
 
 struct MapScreen: View {
-    let openOrders: () -> Void
-    let openShipments: () -> Void
-
     @Environment(Dispatcher.self) private var dispatcher
+    @Environment(SellerNavigation.self) private var navigation
     @Environment(AppSettings.self) private var settings
     @Query(filter: #Predicate<WorkDay> { $0.closedAt == nil }, sort: \WorkDay.createdAt, order: .reverse) private var days: [WorkDay]
     @Query(sort: \ShopOrder.createdAt) private var orders: [ShopOrder]
@@ -27,6 +25,7 @@ struct MapScreen: View {
     @State private var panelHeight: CGFloat = 0
     @State private var tabBarHeight: CGFloat = 0
     @State private var topBarBottom: CGFloat = 0
+    @State private var mapBottom: CGFloat = 0
     @State private var gates: [UUID: Coordinate] = [:]
     @State private var sheet: Sheet?
     @State private var failure: String?
@@ -52,20 +51,28 @@ struct MapScreen: View {
     private var currentStop: RouteStop? { day?.isAtStop == true ? day?.nextStop : nil }
     private var hasDraft: Bool { day?.startedAt == nil && day?.nextStop != nil }
     private var ready: [ShopOrder] { orders.filter(\.isReady) }
-    private var toReceive: [Shipment] { shipments.filter { $0.hasArrived && $0.receivedAt == nil } }
+    private var toReceive: [Shipment] { shipments.filter(\.isWaitingForCheck) }
+    private var next: NextAction { WorkState(hasShop: dispatcher.shop != nil, day: day, orders: orders, shipments: shipments).next }
+    private var hint: ExampleHint? {
+        guard dispatcher.isDemo else { return nil }
+        return .current(next: next, isAtStop: day?.isAtStop == true, stop: day?.nextStop?.kind, seen: settings.seenHints)
+    }
 
     var body: some View {
         NavigationStack {
             map
                 .ignoresSafeArea()
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { mapBottom = $0 }
                 // The bars stop growing at some point, or the map would have no room left.
                 .overlay(alignment: .top) { topBar.dynamicTypeSize(...DynamicTypeSize.xLarge) }
                 .overlay(alignment: .bottomTrailing) {
                     mapButtons.padding(.trailing, Metrics.spacingM).padding(.bottom, panelHeight + Metrics.spacingM)
                 }
+                .overlay(alignment: .bottomLeading) {
+                    clientButton.padding(.leading, Metrics.spacingM).padding(.bottom, panelHeight + Metrics.spacingM)
+                }
                 .overlay(alignment: .bottom) { panel.dynamicTypeSize(...DynamicTypeSize.xxLarge) }
                 .toolbar(.hidden, for: .navigationBar)
-                .toolbar(isDriving ? .hidden : .visible, for: .tabBar)
                 .sheet(item: $sheet) { content($0) }
                 .fullScreenCover(item: $watched) { order in
                     if let code = order.trackingCode.flatMap({ TrackingCode($0) }) { ClientEyes(order: order, code: code) }
@@ -73,7 +80,13 @@ struct MapScreen: View {
                 .errorAlert($failure)
         }
         .task(id: shipments.compactMap(\.depot)) { await findGates() }
-        .onAppear { if camera == nil { showAll() } }
+        .onAppear {
+            if camera == nil { showAll() }
+            buildIfAsked()
+        }
+        .onChange(of: navigation.wantsRoute) { buildIfAsked() }
+        // The moment has passed, so the hint has done its work.
+        .onChange(of: hint) { old, _ in if let old { settings.seenHints.insert(old.rawValue) } }
         .onChange(of: dispatcher.legID) { moveOn() }
         .onChange(of: currentStop?.id) { showStop() }
         .onChange(of: ready.map(\.id)) { if day?.nextStop == nil { showAll() } }
@@ -96,13 +109,16 @@ struct MapScreen: View {
         .accessibilityValue(mapDescription)
     }
 
+    /// What is left of the map between the bars. Little on a small phone.
+    private var freeHeight: CGFloat { mapBottom - tabBarHeight - panelHeight - topBarBottom }
+
     private var mapDescription: String {
         if let stop = day?.nextStop, isDriving { return "Следующая точка: \(stop.title)" }
         return "Готово к доставке: \(Format.orders(ready.count))"
     }
 
     private var scene: CityScene {
-        var scene = CityScene(isFlat: isFlat, showsLocation: settings.showsLocation && !dispatcher.isDemo)
+        var scene = CityScene(isFlat: isFlat && !isDriving, showsLocation: settings.showsLocation && !dispatcher.isDemo)
         if let day, day.nextStop != nil {
             scene.pins = day.route.enumerated().map { index, stop in pin(stop, number: index + 1, in: day) }
             scene.route = dispatcher.legs
@@ -203,6 +219,12 @@ struct MapScreen: View {
         camera = CameraCommand(move: .look(stop.coordinate))
     }
 
+    private func buildIfAsked() {
+        guard navigation.wantsRoute else { return }
+        navigation.wantsRoute = false
+        build()
+    }
+
     private func build() {
         Task {
             do {
@@ -219,40 +241,49 @@ struct MapScreen: View {
     private var topBar: some View {
         VStack(alignment: .trailing, spacing: Metrics.spacingS) {
             HStack {
-                MapCredit()
+                RoleChip(role: .seller).shadow(color: .black.opacity(0.16), radius: 8, y: 4)
                 Spacer()
-                if dispatcher.isDemo { DemoTag() }
+                MapCredit()
             }
-            if let day, isDriving { RouteProgressBar(day: day, openOrders: openOrders) }
+            if let day, isDriving { RouteProgressBar(day: day) }
         }
         .padding(.horizontal, Metrics.spacingM)
         .padding(.top, Metrics.spacingXS)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { topBarBottom = $0 }
     }
 
+    /// On the road the map is small, so there is one button that switches between the van and the whole route.
     private var mapButtons: some View {
         VStack(spacing: Metrics.spacingS) {
-            mapButton(isFlat ? "Объёмный вид" : "Плоский вид", symbol: isFlat ? "view.3d" : "view.2d") {
-                isFlat.toggle()
-                if isFollowing { camera = CameraCommand(move: .follow) } else { showAll() }
-            }
-            mapButton("Весь маршрут", symbol: "arrow.up.left.and.arrow.down.right", action: showAll)
-            if isDriving {
-                mapButton("Следить за курьером", symbol: isFollowing ? "location.fill" : "location") {
+            if isDriving, !isFollowing {
+                mapButton("Следить за курьером", symbol: "location") {
                     isFollowing = true
                     camera = CameraCommand(move: .follow)
                 }
-                if dispatcher.isDemo, let order = nextClient {
-                    mapButton("Глазами клиента", symbol: "eye") { watched = order }
+            } else {
+                if !isDriving, freeHeight > 2 * Metrics.mapButton + Metrics.spacingXL {
+                    mapButton(isFlat ? "Объёмный вид" : "Плоский вид", symbol: isFlat ? "view.3d" : "view.2d") {
+                        isFlat.toggle()
+                        showAll()
+                    }
                 }
+                mapButton("Весь маршрут", symbol: "arrow.up.left.and.arrow.down.right", action: showAll)
             }
         }
     }
 
-    /// The one after the next stop shows more: the queue, the way and the delivery.
-    private var nextClient: ShopOrder? {
-        let clients = day?.ahead.compactMap(\.order).filter { $0.trackingCode != nil } ?? []
-        return clients.dropFirst().first ?? clients.first
+    @ViewBuilder private var clientButton: some View {
+        if isDriving, dispatcher.isDemo, let order = day?.clientToWatch {
+            Button { watched = order } label: { Label("Глазами клиента", systemImage: "eye.fill") }
+                .font(Typography.captionStrong)
+                .foregroundStyle(Theme.onPickup)
+                .padding(.horizontal, Metrics.spacingM)
+                .frame(minHeight: Metrics.mapButton)
+                .background(Theme.pickup, in: .rect(cornerRadius: 18))
+                .shadow(color: .black.opacity(0.16), radius: 8, y: 4)
+                .fixedSize()
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        }
     }
 
     private func mapButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {
@@ -268,14 +299,13 @@ struct MapScreen: View {
     private var panel: some View {
         VStack(spacing: Metrics.spacingM) {
             if let day, isDriving {
-                StopPanel(day: day, metresLeft: metresLeft, isExpanded: $isExpanded, look: look, arrive: dispatcher.arrive, count: { sheet = .count })
+                StopPanel(day: day, metresLeft: metresLeft, isExpanded: $isExpanded, hint: hint, look: look, arrive: dispatcher.arrive, count: { sheet = .count })
             } else if let day, hasDraft {
-                DraftPanel(day: day, isExpanded: $isExpanded, look: look) { sheet = .start }
+                DraftPanel(day: day, isExpanded: $isExpanded, hint: hint, look: look) { sheet = .start }
             } else {
-                IdlePanel(
-                    toReceive: toReceive.first, readyCount: ready.count,
-                    receive: { sheet = .receive($0) }, build: build, openShipments: openShipments, openOrders: openOrders
-                )
+                IdlePanel(next: next, toReceive: toReceive.first, readyCount: ready.count, hint: hint, build: build) {
+                    navigation.perform($0, orders: orders, shipments: shipments)
+                }
             }
         }
         .padding(.horizontal, Metrics.spacingL)
@@ -302,7 +332,7 @@ struct MapScreen: View {
         case .count: NavigationStack { DayTotalScreen(isClosing: true) }
         case .receive(let shipment):
             NavigationStack {
-                ShipmentScreen(shipment: shipment, openMap: showAll)
+                ShipmentScreen(shipment: shipment)
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Закрыть") { self.sheet = nil } } }
             }
         case .order(let order): NavigationStack { OrderScreen(order: order).toolbar { CloseButton() } }
@@ -312,7 +342,6 @@ struct MapScreen: View {
 
 private struct RouteProgressBar: View {
     let day: WorkDay
-    let openOrders: () -> Void
     @Environment(Dispatcher.self) private var dispatcher
 
     var body: some View {
@@ -329,14 +358,21 @@ private struct RouteProgressBar: View {
                 .font(Typography.badge)
                 .foregroundStyle(Theme.pickupText)
                 .accessibilityLabel("В машине \(Format.boxes(day.boxesInVan))")
-            Text("\(index + 1)/\(route.count)")
+            Text("Точка \(index + 1) из \(route.count)")
                 .font(Typography.badge)
                 .foregroundStyle(Theme.textPrimary)
-                .accessibilityLabel("Точка \(index + 1) из \(route.count)")
+                .lineLimit(1)
+                .fixedSize()
             if dispatcher.canUndo {
-                icon("Отменить последнюю отметку", "arrow.uturn.backward") { Task { await dispatcher.undoLast() } }
+                Button("Отменить") { Task { await dispatcher.undoLast() } }
+                    .font(Typography.badge)
+                    .foregroundStyle(Theme.textPrimary)
+                    .padding(.horizontal, Metrics.spacingM)
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .background(Theme.surfaceSecondary, in: .rect(cornerRadius: 15))
+                    .fixedSize()
+                    .accessibilityLabel("Отменить последнюю отметку")
             }
-            icon("Все заказы", "list.bullet", action: openOrders)
         }
         .padding(.leading, Metrics.spacingL)
         .padding(.trailing, Metrics.spacingS)
@@ -348,14 +384,5 @@ private struct RouteProgressBar: View {
     private func color(_ stop: RouteStop) -> Color {
         if stop.finishedAt != nil { return stop.order?.delivery == .refused ? Theme.danger : Theme.money }
         return stop === day.nextStop ? stop.kind.color : Theme.separator
-    }
-
-    private func icon(_ title: String, _ symbol: String, action: @escaping () -> Void) -> some View {
-        Button(title, systemImage: symbol, action: action)
-            .labelStyle(.iconOnly)
-            .font(.system(size: 17, weight: .bold))
-            .foregroundStyle(Theme.textPrimary)
-            .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-            .background(Theme.surfaceSecondary, in: .rect(cornerRadius: 15))
     }
 }

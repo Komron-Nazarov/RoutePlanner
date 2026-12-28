@@ -120,8 +120,8 @@ struct OrderScreen: View {
         switch order.delivery {
         case .waiting:
             if order.availability.isReady {
-                Button("Доставлен", systemImage: "checkmark") { isDelivering = true }
-                Button("Клиент отказался", systemImage: "xmark") { Task { await dispatcher.refuseNow(order) } }
+                Button("Отметить: доставлен", systemImage: "checkmark") { isDelivering = true }
+                Button("Отметить: клиент отказался", systemImage: "xmark") { Task { await dispatcher.refuseNow(order) } }
             } else {
                 Button("Товар у меня", systemImage: "shippingbox") { order.availability = .onHand }
             }
@@ -158,7 +158,7 @@ struct NewOrderScreen: View {
                     }
                     .buttonBorderShape(.capsule)
                 } header: {
-                    Text("Из директа")
+                    Text("Сообщение из директа")
                 } footer: {
                     Text("Телефон и сумма найдутся сами, текст сообщения не сохраняется.")
                 }
@@ -173,9 +173,13 @@ struct NewOrderScreen: View {
                         PointLabel(isSet: point != nil)
                     }
                 }
-                Section("Сколько получить") {
+                Section {
                     MoneyField(title: "Сумма", money: $amount)
                     if found.amounts.count > 1 { choices(found.amounts, title: { $0.text + " сомони" }) { amount = $0 } }
+                } header: {
+                    Text("Сколько получить")
+                } footer: {
+                    Text("Сумма нужна, чтобы сохранить заказ. Точку можно поставить позже, но без неё он не попадёт в маршрут.")
                 }
             }
             .scrollContentBackground(.hidden)

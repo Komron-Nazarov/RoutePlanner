@@ -31,6 +31,10 @@ final class AppModel {
     var openedCode: TrackingCode?
     private(set) var session: Session?
     private(set) var isDemo = false
+    /// Whose day the example shows.
+    private(set) var exampleSide = AppRole.seller
+    private(set) var navigation = SellerNavigation(tab: .orders)
+    private var tabBeforeExample: SellerNavigation.Tab?
 
     init() {
         let info = Bundle.main.infoDictionary
@@ -42,6 +46,19 @@ final class AppModel {
         open(demo: false)
     }
 
+    func openExample(as side: AppRole) {
+        if !isDemo { tabBeforeExample = settings.role == .seller ? navigation.tab : nil }
+        exampleSide = side
+        open(demo: true)
+    }
+
+    /// Back to where the person was. The real data and a started route wait on the disk.
+    func leaveExample() {
+        open(demo: false)
+        if let tabBeforeExample { navigation.tab = tabBeforeExample }
+        tabBeforeExample = nil
+    }
+
     func eraseAll() {
         session = nil
         publisher.wipe()
@@ -50,8 +67,9 @@ final class AppModel {
         open(demo: false)
     }
 
-    func open(demo: Bool) {
+    private func open(demo: Bool) {
         CourierActivity.end()
+        session?.dispatcher.demoCourier?.stop()
         guard let container = try? Storage.container(inMemory: demo) else {
             session = nil
             return
@@ -70,6 +88,9 @@ final class AppModel {
             demoCourier: server.map(DemoCourier.init)
         )
         session = Session(container: container, dispatcher: dispatcher, tracking: server ?? publisher.server)
+        // The map says something only when there is something to carry.
+        let orders = (try? container.mainContext.fetch(FetchDescriptor<ShopOrder>())) ?? []
+        navigation = SellerNavigation(tab: dispatcher.today?.nextStop != nil || orders.contains(where: \.isReady) ? .map : .orders)
         Task {
             await dispatcher.refreshLegs()
             dispatcher.announce()

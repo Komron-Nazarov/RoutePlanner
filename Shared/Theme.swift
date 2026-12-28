@@ -79,7 +79,8 @@ enum Typography {
     static let button = Font.headline
     static let sum = Font.title2.weight(.heavy).monospacedDigit()
     static let bigSum = Font.title.weight(.heavy).monospacedDigit()
-    static let signature = Font.system(size: 15, weight: .medium)
+    static let appName = Font.system(.largeTitle, weight: .heavy)
+    static let signature = Font.system(.callout, weight: .medium)
 }
 
 enum Metrics {
@@ -110,7 +111,7 @@ enum Metrics {
 }
 
 enum Motion {
-    static let splash = Duration.milliseconds(900)
+    static let splash = Duration.milliseconds(1_700)
     static let screen = Animation.easeInOut(duration: 0.3)
     static let press = Animation.easeOut(duration: 0.15)
     static let stamp = Animation.spring(response: 0.45, dampingFraction: 0.65)

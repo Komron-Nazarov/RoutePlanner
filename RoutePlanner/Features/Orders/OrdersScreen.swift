@@ -10,10 +10,16 @@ import SwiftData
 import SwiftUI
 
 struct OrdersScreen: View {
-    let openMap: () -> Void
-
     enum Filter: String, CaseIterable {
         case open = "В работе", delivered = "Доставлены", problem = "Проблемы"
+
+        var emptyText: String {
+            switch self {
+            case .open: "Всё развезено. Новый заказ добавляется кнопкой «+»."
+            case .delivered: "Здесь будут доставленные заказы."
+            case .problem: "Здесь будут отказы, возвраты и то, что не приехало."
+            }
+        }
 
         func contains(_ order: ShopOrder) -> Bool {
             let isLost = order.availability == .missing || order.availability == .damaged
@@ -26,10 +32,9 @@ struct OrdersScreen: View {
     }
 
     @Query(sort: \ShopOrder.createdAt, order: .reverse) private var orders: [ShopOrder]
-    @Query(filter: #Predicate<WorkDay> { $0.closedAt == nil }, sort: \WorkDay.createdAt, order: .reverse) private var days: [WorkDay]
+    @Environment(SellerNavigation.self) private var navigation
     @State private var filter = Filter.open
     @State private var search = ""
-    @State private var isAdding = false
 
     private var shown: [ShopOrder] {
         orders.filter { order in
@@ -41,18 +46,22 @@ struct OrdersScreen: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(spacing: Metrics.spacingM) {
-                    NavigationLink { DayTotalScreen(isClosing: false) } label: { total }.buttonStyle(.plain)
-                    Picker("Какие заказы", selection: $filter) {
-                        ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                    NextStepCard()
+                    if orders.isEmpty {
+                        ExampleButton()
+                    } else {
+                        Picker("Какие заказы", selection: $filter) {
+                            ForEach(Filter.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
                     }
-                    .pickerStyle(.segmented)
                     ForEach(shown) { order in
                         NavigationLink { OrderScreen(order: order) } label: { OrderRow(order: order) }.buttonStyle(.plain)
                     }
                     if shown.isEmpty {
                         ContentUnavailableView(
                             orders.isEmpty ? "Заказов пока нет" : "Здесь пусто", systemImage: "tray",
-                            description: Text(orders.isEmpty ? "Нажми «+» и вставь сообщение клиента из директа." : "Посмотри другие вкладки списка.")
+                            description: Text(orders.isEmpty ? "Здесь будут клиенты: кому везти, куда и сколько взять денег." : filter.emptyText)
                         )
                     }
                 }
@@ -63,32 +72,12 @@ struct OrdersScreen: View {
             .navigationTitle("Заказы")
             .searchable(text: $search, prompt: "Имя, телефон, ориентир")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink { SettingsScreen() } label: { Label("Настройки", systemImage: "gearshape") }
-                }
+                RoleToolbarItem(role: .seller)
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Новый заказ", systemImage: "plus") { isAdding = true }
+                    Button("Новый заказ", systemImage: "plus") { navigation.sheet = .newOrder }
                 }
             }
-            .sheet(isPresented: $isAdding) { NewOrderScreen(shipment: nil) }
         }
-    }
-
-    private var total: some View {
-        let total = days.first?.total
-        return HStack(spacing: Metrics.spacingM) {
-            Image(systemName: "banknote.fill").accessibilityHidden(true)
-            Text("Итог дня")
-            Spacer()
-            Text(((total?.cash ?? .zero) + (total?.transfers ?? .zero)).text).font(Typography.sum)
-            Text("сомони").font(Typography.small)
-        }
-        .font(Typography.headline)
-        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .foregroundStyle(Theme.background)
-        .padding(Metrics.spacingL)
-        .background(Theme.textPrimary, in: .rect(cornerRadius: Metrics.radiusL))
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -103,13 +92,17 @@ struct OrderRow: View {
                 Text(order.amount.text).font(Typography.headline.monospacedDigit())
                     .foregroundStyle(order.delivery == .delivered ? Theme.money : Theme.textPrimary)
             }
-            HStack {
-                Text(order.landmark.isEmpty ? "Без ориентира" : order.landmark)
+            if !order.landmark.isEmpty {
+                Text(order.landmark)
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(2)
-                Spacer(minLength: Metrics.spacingS)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            HStack(spacing: Metrics.spacingM) {
                 OrderRail(order: order)
+                Text(order.statusText).font(Typography.small.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                Spacer(minLength: 0)
             }
         }
         .foregroundStyle(Theme.textPrimary)

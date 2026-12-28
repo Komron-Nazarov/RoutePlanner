@@ -10,10 +10,8 @@ import SwiftData
 import SwiftUI
 
 struct ShipmentsScreen: View {
-    let openMap: () -> Void
-
+    @Environment(SellerNavigation.self) private var navigation
     @Query(sort: \Shipment.expectedAt) private var shipments: [Shipment]
-    @State private var isAdding = false
 
     private var open: [Shipment] { shipments.filter { $0.receivedAt == nil } }
     private var received: [Shipment] { shipments.filter { $0.receivedAt != nil }.reversed() }
@@ -22,6 +20,7 @@ struct ShipmentsScreen: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Metrics.spacingM) {
+                    if !shipments.isEmpty { NextStepCard() }
                     ForEach(open) { card($0) }
                     if !received.isEmpty {
                         Text("Принятые")
@@ -37,24 +36,22 @@ struct ShipmentsScreen: View {
             }
             .overlay {
                 if shipments.isEmpty {
-                    ContentUnavailableView {
-                        Label("Партий пока нет", systemImage: "shippingbox")
-                    } description: {
-                        Text("Добавь партию, которую везёт карго, и привяжи к ней заказы.")
-                    } actions: {
-                        Button("Добавить партию") { isAdding = true }.buttonStyle(.filled(.delivery)).frame(maxWidth: 260)
-                    }
+                    EmptyTab(
+                        title: "Партий пока нет", symbol: "shippingbox",
+                        text: "Партия это посылки, которые везёт карго. Если товар уже у тебя, она не нужна: добавь сразу заказ.",
+                        button: "Добавить партию"
+                    ) { navigation.sheet = .newShipment }
                 }
             }
             .screenBackground()
             .navigationTitle("Поставки")
             .toolbar {
+                RoleToolbarItem(role: .seller)
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Новая партия", systemImage: "plus") { isAdding = true }
+                    Button("Новая партия", systemImage: "plus") { navigation.sheet = .newShipment }
                 }
             }
-            .navigationDestination(for: Shipment.self) { ShipmentScreen(shipment: $0, openMap: openMap) }
-            .sheet(isPresented: $isAdding) { ShipmentForm(shipment: nil) }
+            .navigationDestination(for: Shipment.self) { ShipmentScreen(shipment: $0) }
         }
     }
 
@@ -156,9 +153,9 @@ private struct FlightArc: View {
 
 struct ShipmentScreen: View {
     @Bindable var shipment: Shipment
-    let openMap: () -> Void
 
     @Environment(Dispatcher.self) private var dispatcher
+    @Environment(SellerNavigation.self) private var navigation
     @Environment(\.dismiss) private var dismiss
     @State private var marks: [UUID: ReceiptMark] = [:]
     @State private var isEditing = false
@@ -211,9 +208,14 @@ struct ShipmentScreen: View {
         }
     }
 
+    private func openRoute() {
+        dismiss()
+        navigation.tab = .map
+    }
+
     @ViewBuilder private var action: some View {
         if shipment.receivedAt != nil {
-            Button { openMap() } label: { Label("На карту", systemImage: "map") }.buttonStyle(.filled(.delivery))
+            Button(action: openRoute) { Label("К маршруту", systemImage: "map") }.buttonStyle(.filled(.delivery))
         } else if !shipment.hasArrived {
             Button { shipment.hasArrived = true } label: { Label("Партия прибыла", systemImage: "shippingbox.fill") }
                 .buttonStyle(.filled(.pickup))
@@ -229,10 +231,9 @@ struct ShipmentScreen: View {
         } else {
             Button {
                 dispatcher.receive(shipment, marks: marks)
-                dismiss()
-                openMap()
+                openRoute()
             } label: {
-                Label("На карту: \(marks.values.filter { $0 == .arrived }.count)", systemImage: "map")
+                Label("Принять партию: \(Format.boxes(marks.values.filter { $0 == .arrived }.count))", systemImage: "checkmark")
             }
             .buttonStyle(.filled(.pickup))
         }

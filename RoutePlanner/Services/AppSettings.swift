@@ -61,6 +61,8 @@ final class AppSettings {
     var sharesLocation: Bool { didSet { defaults.set(sharesLocation, forKey: Key.sharesLocation) } }
     /// The last order opened as a client.
     var lastCode: String? { didSet { defaults.set(lastCode, forKey: Key.lastCode) } }
+    /// Hints of the example that were already shown.
+    var seenHints: Set<String> { didSet { defaults.set(Array(seenHints), forKey: Key.seenHints) } }
     var hasAcceptedTerms: Bool { didSet { defaults.set(hasAcceptedTerms, forKey: Key.hasAcceptedTerms) } }
 
     var schedule: Schedule { Schedule(kilometresPerHour: Double(speed), minutesPerStop: Double(minutesPerStop)) }
@@ -89,6 +91,7 @@ final class AppSettings {
         trackingDays = number(Key.trackingDays, Self.trackingDaysChoice, 7)
         sharesLocation = defaults.bool(forKey: Key.sharesLocation)
         lastCode = defaults.string(forKey: Key.lastCode)
+        seenHints = Set(defaults.stringArray(forKey: Key.seenHints) ?? [])
     }
 
     func reset() {
@@ -115,6 +118,7 @@ final class AppSettings {
         static let shopPhone = "shopPhone"
         static let trackingDays = "trackingDays"
         static let sharesLocation = "sharesLocation"
+        static let seenHints = "seenExampleHints"
         static let lastCode = "lastTrackingCode"
         static let hasAcceptedTerms = "hasAcceptedTerms"
     }

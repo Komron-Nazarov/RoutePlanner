@@ -14,39 +14,18 @@ struct WelcomeScreen: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.spacingXL) {
-                AppMark(size: 84)
-                Text("От коробки в карго до денег в кассе")
+            VStack(alignment: .leading, spacing: Metrics.spacingL) {
+                HStack(spacing: Metrics.spacingM) {
+                    AppMark(size: 52)
+                    Text(AppInfo.displayName).font(Typography.title).foregroundStyle(Theme.textPrimary)
+                }
+                Text("Кто ты?")
                     .font(.largeTitle.bold())
                     .foregroundStyle(Theme.textPrimary)
-                VStack(alignment: .leading, spacing: Metrics.spacingL) {
-                    step("shippingbox.fill", Theme.pickup, Theme.onPickup, "Прими партию", "Отметь, что приехало, а что нет")
-                    step("map.fill", Theme.delivery, Theme.onAccent, "Построй маршрут", "По дорогам Душанбе, без интернета")
-                    step("banknote.fill", Theme.money, Theme.onAccent, "Сверь кассу", "Вечером видно, сходятся ли деньги")
-                }
-                .card()
-                Label("Имена и телефоны клиентов хранятся только на этом iPhone.", systemImage: "lock.fill")
-                    .font(Typography.caption)
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            .padding(Metrics.spacingL)
-            .readableWidth()
-        }
-        .screenBackground()
-        .bottomActions {
-            VStack(spacing: Metrics.spacingM) {
-                if model.openedCode != nil {
-                    Button("Открыть мой заказ") { choose(.client) }.buttonStyle(.filled(.delivery))
-                    Button("Я продавец") { choose(.seller) }.buttonStyle(.filled(.soft))
-                } else {
-                    Button { choose(.seller) } label: { Label("Я продавец", systemImage: "shippingbox.fill") }
-                        .buttonStyle(.filled(.delivery))
-                    Button { choose(.client) } label: { Label("Я отслеживаю заказ", systemImage: "mappin.and.ellipse") }
-                        .buttonStyle(.filled(.dark))
-                    Button("Посмотреть на примере") { model.open(demo: true) }
-                        .font(Typography.bodyStrong)
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
+                    .accessibilityAddTraits(.isHeader)
+                card(.seller, "Я продавец", AppRole.seller.detail)
+                card(.client, "Я жду заказ", model.openedCode == nil ? AppRole.client.detail : "Откроется заказ из твоей ссылки")
+                ExampleButton()
                 VStack(spacing: 0) {
                     Text("Продолжая, ты принимаешь условия").foregroundStyle(Theme.textSecondary)
                     HStack(spacing: Metrics.spacingL) {
@@ -55,27 +34,42 @@ struct WelcomeScreen: View {
                     }
                 }
                 .font(Typography.small)
+                .frame(maxWidth: .infinity)
             }
+            .padding(Metrics.spacingL)
+            .readableWidth()
         }
+        .screenBackground()
         .sheet(item: $document) { document in
             NavigationStack { LegalScreen(document: document).toolbar { CloseButton() } }
         }
     }
 
-    private func choose(_ role: AppRole) {
-        settings.hasAcceptedTerms = true
-        settings.role = role
-    }
-
-    private func step(_ symbol: String, _ fill: Color, _ ink: Color, _ title: String, _ text: String) -> some View {
-        HStack(spacing: Metrics.spacingM) {
-            SquareIcon(symbol: symbol, fill: fill, ink: ink, size: Metrics.bigBadge)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(Typography.headline).foregroundStyle(Theme.textPrimary)
-                Text(text).font(Typography.caption).foregroundStyle(Theme.textSecondary)
+    private func card(_ role: AppRole, _ title: String, _ text: String) -> some View {
+        Button {
+            settings.hasAcceptedTerms = true
+            settings.role = role
+        } label: {
+            VStack(alignment: .leading, spacing: Metrics.spacingM) {
+                HStack {
+                    Image(systemName: role.symbol).font(.system(size: 44, weight: .bold))
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.title2.bold())
+                }
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Metrics.spacingXS) {
+                    Text(title).font(Typography.screenTitle)
+                    Text(text).font(Typography.body).multilineTextAlignment(.leading)
+                }
             }
+            .foregroundStyle(role.ink)
+            .padding(Metrics.spacingXL)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(role.fill, in: .rect(cornerRadius: Metrics.radiusL))
         }
+        .buttonStyle(.plain)
         .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -84,7 +78,7 @@ struct CloseButton: ToolbarContent {
 
     var body: some ToolbarContent {
         ToolbarItem(placement: .confirmationAction) {
-            Button("Готово") { dismiss() }
+            Button("Закрыть") { dismiss() }
         }
     }
 }

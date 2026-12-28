@@ -10,7 +10,9 @@ import SwiftUI
 
 /// One order through the client's eyes.
 struct TrackingScreen: View {
-    var isDemo = false
+    enum Example { case alone, overSeller }
+
+    let example: Example?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -20,12 +22,19 @@ struct TrackingScreen: View {
     @State private var shownVan: Coordinate?
     @State private var isMovedByHand = false
 
-    init(code: TrackingCode, server: any TrackingServer, isDemo: Bool = false) {
-        self.isDemo = isDemo
+    init(code: TrackingCode, server: any TrackingServer, example: Example? = nil) {
+        self.example = example
         _model = State(initialValue: TrackingModel(code: code, server: server))
     }
 
     var body: some View {
+        VStack(spacing: 0) {
+            if example != nil { ExampleBar() }
+            screen
+        }
+    }
+
+    private var screen: some View {
         NavigationStack {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -33,10 +42,12 @@ struct TrackingScreen: View {
                 .navigationTitle("Мой заказ")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button(isDemo ? "К продавцу" : "Закрыть") { dismiss() }
+                    if example != .alone {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button(example == nil ? "Закрыть" : "К продавцу") { dismiss() }
+                        }
                     }
-                    if isDemo { ToolbarItem(placement: .primaryAction) { DemoTag() } }
+                    ToolbarItem(placement: .primaryAction) { RoleTag(role: .client) }
                 }
         }
         // In the background the connection is closed, so the battery is not spent on a screen nobody sees.

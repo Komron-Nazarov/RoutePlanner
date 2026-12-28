@@ -24,8 +24,6 @@ struct SettingsScreen: View {
             if dispatcher.isDemo {
                 Section {
                     Text("Это пример с вымышленными заказами. Твои данные не тронуты.").foregroundStyle(Theme.textSecondary)
-                    Button("Начать пример сначала", systemImage: "arrow.counterclockwise") { model.open(demo: true) }
-                    Button("Выйти из примера", systemImage: "xmark") { model.open(demo: false) }
                 }
             } else {
                 Section("Магазин") {
@@ -75,19 +73,14 @@ struct SettingsScreen: View {
                 } footer: {
                     Text("Потом у закрытых заказов стираются имя, телефон, ориентир и точка. Суммы остаются.")
                 }
-                Section {
-                    Button("Посмотреть на примере", systemImage: "play.circle") { model.open(demo: true) }
-                    Button("Я отслеживаю заказ", systemImage: "mappin.and.ellipse") { settings.role = .client }
-                }
             }
-            Section("О приложении") {
-                ForEach(LegalDocument.allCases) { document in
-                    NavigationLink(document.title) { LegalScreen(document: document) }
-                }
-                Link("Написать разработчику", destination: AppInfo.contact)
-                LabeledContent("Версия", value: AppInfo.version)
-                Text(AppInfo.signature).foregroundStyle(Theme.textSecondary)
+            Section {
+                Button("Показать подсказки снова", systemImage: "lightbulb") { settings.seenHints = [] }
+                    .disabled(settings.seenHints.isEmpty)
+            } footer: {
+                Text("Подсказки появляются в примере, рядом с нужной кнопкой.")
             }
+            AboutSection()
         }
         .scrollContentBackground(.hidden)
         .screenBackground()

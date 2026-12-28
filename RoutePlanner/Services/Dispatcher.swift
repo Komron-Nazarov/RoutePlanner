@@ -35,6 +35,8 @@ final class Dispatcher {
     }
 
     let context: ModelContext
+    /// Keeps the store open while an action still runs, even if the session is already closed.
+    private let container: ModelContainer
     let settings: AppSettings
     let isDemo: Bool
     let publisher: TrackingPublisher?
@@ -59,6 +61,7 @@ final class Dispatcher {
         self.publisher = publisher
         self.demoCourier = demoCourier
         self.context = context
+        container = context.container
         self.settings = settings
         self.isDemo = isDemo
     }
