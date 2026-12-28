@@ -234,10 +234,3 @@ enum Storage {
         }
     }
 }
-
-private extension Coordinate {
-    init?(longitude: Double?, latitude: Double?) {
-        guard let longitude, let latitude else { return nil }
-        self.init(longitude: longitude, latitude: latitude)
-    }
-}

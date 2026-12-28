@@ -16,6 +16,11 @@ public struct Coordinate: Hashable, Codable, Sendable {
         self.latitude = latitude
     }
 
+    public init?(longitude: Double?, latitude: Double?) {
+        guard let longitude, let latitude else { return nil }
+        self.init(longitude: longitude, latitude: latitude)
+    }
+
     /// Metres on a flat map, accurate enough inside one city.
     public func distance(to other: Coordinate) -> Double {
         let scale = cos((latitude + other.latitude) / 2 * .pi / 180)
