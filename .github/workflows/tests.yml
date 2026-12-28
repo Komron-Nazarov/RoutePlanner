@@ -12,10 +12,10 @@ jobs:
   core:
     name: Core logic
     runs-on: ubuntu-latest
-    container: swift:6.2
+    container: swift:6.4
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: swift test
         working-directory: Packages/RasonCore
 
@@ -26,7 +26,7 @@ jobs:
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Build and test in the simulator
         run: >
           xcodebuild test

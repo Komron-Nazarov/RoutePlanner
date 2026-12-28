@@ -81,7 +81,8 @@ import Testing
         let schedule = Schedule(kilometresPerHour: 36, minutesPerStop: 4)
         let start = Date(timeIntervalSinceReferenceDate: 0)
         let times = schedule.arrivals(legs: [600, 1_200], from: start).map(\.timeIntervalSinceReferenceDate)
-        #expect(times == [60, 60 + 240 + 120])
+        let expected: [TimeInterval] = [60, 60 + 240 + 120]
+        #expect(times == expected)
         #expect(Schedule.rounded(start.addingTimeInterval(301)).timeIntervalSinceReferenceDate == 600)
     }
 }
