@@ -25,7 +25,7 @@ struct WelcomeScreen: View {
                     step("banknote.fill", Theme.money, Theme.onAccent, "Сверь кассу", "Вечером видно, сходятся ли деньги")
                 }
                 .card()
-                Label("Заказы и телефоны клиентов хранятся только на этом iPhone.", systemImage: "lock.fill")
+                Label("Имена и телефоны клиентов хранятся только на этом iPhone.", systemImage: "lock.fill")
                     .font(Typography.caption)
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -35,13 +35,18 @@ struct WelcomeScreen: View {
         .screenBackground()
         .bottomActions {
             VStack(spacing: Metrics.spacingM) {
-                Button("Начать работу") { settings.hasAcceptedTerms = true }
-                    .buttonStyle(.filled(.delivery))
-                Button("Посмотреть на примере") {
-                    model.open(demo: true)
-                    settings.hasAcceptedTerms = true
+                if model.openedCode != nil {
+                    Button("Открыть мой заказ") { choose(.client) }.buttonStyle(.filled(.delivery))
+                    Button("Я продавец") { choose(.seller) }.buttonStyle(.filled(.soft))
+                } else {
+                    Button { choose(.seller) } label: { Label("Я продавец", systemImage: "shippingbox.fill") }
+                        .buttonStyle(.filled(.delivery))
+                    Button { choose(.client) } label: { Label("Я отслеживаю заказ", systemImage: "mappin.and.ellipse") }
+                        .buttonStyle(.filled(.dark))
+                    Button("Посмотреть на примере") { model.open(demo: true) }
+                        .font(Typography.bodyStrong)
+                        .frame(minHeight: Metrics.minTapTarget)
                 }
-                .buttonStyle(.filled(.soft))
                 VStack(spacing: 0) {
                     Text("Продолжая, ты принимаешь условия").foregroundStyle(Theme.textSecondary)
                     HStack(spacing: Metrics.spacingL) {
@@ -55,6 +60,11 @@ struct WelcomeScreen: View {
         .sheet(item: $document) { document in
             NavigationStack { LegalScreen(document: document).toolbar { CloseButton() } }
         }
+    }
+
+    private func choose(_ role: AppRole) {
+        settings.hasAcceptedTerms = true
+        settings.role = role
     }
 
     private func step(_ symbol: String, _ fill: Color, _ ink: Color, _ title: String, _ text: String) -> some View {

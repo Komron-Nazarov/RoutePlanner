@@ -5,6 +5,7 @@
 //  Created by Komron Nazarov on 27/12/26.
 //
 
+import RasonCore
 import SwiftData
 import SwiftUI
 
@@ -34,7 +35,9 @@ struct SettingsScreen: View {
                     } label: {
                         PointLabel(isSet: settings.shop != nil)
                     }
+                    TextField("Телефон для клиентов", text: $settings.shopPhone).keyboardType(.phonePad)
                 }
+                tracking
             }
             Section {
                 Picker("Средняя скорость", selection: $settings.speed) {
@@ -49,7 +52,7 @@ struct SettingsScreen: View {
             } header: {
                 Text("Маршрут")
             } footer: {
-                Text("Время считается по длине дорог. Пробки не учитываются. Геопозиция не сохраняется.")
+                Text("Время считается по длине дорог. Пробки не учитываются.")
             }
             Section("Оформление") {
                 Picker("Тема", selection: $settings.theme) {
@@ -74,6 +77,7 @@ struct SettingsScreen: View {
                 }
                 Section {
                     Button("Посмотреть на примере", systemImage: "play.circle") { model.open(demo: true) }
+                    Button("Я отслеживаю заказ", systemImage: "mappin.and.ellipse") { settings.role = .client }
                 }
             }
             Section("О приложении") {
@@ -92,6 +96,39 @@ struct SettingsScreen: View {
         .errorAlert($failure)
         .confirmationDialog("Удалить все заказы, партии и дни? Вернуть их будет нельзя.", isPresented: $isDeleting, titleVisibility: .visible) {
             Button("Удалить всё", role: .destructive, action: deleteAll)
+        }
+    }
+
+    @ViewBuilder private var tracking: some View {
+        @Bindable var settings = settings
+        let publisher = model.publisher
+        Section {
+            switch model.keys {
+            case .failure(let problem):
+                Label(problem.text, systemImage: "key.fill").font(Typography.caption).foregroundStyle(Theme.textSecondary)
+            case .success:
+                Toggle("Показывать клиентам машину", isOn: $settings.sharesLocation)
+                Picker("Хранить на сервере", selection: $settings.trackingDays) {
+                    ForEach(AppSettings.trackingDaysChoice, id: \.self) { Text(Format.plural($0, "день", "дня", "дней")).tag($0) }
+                }
+                if publisher.isLocationDenied, settings.sharesLocation {
+                    Label("Геопозиция запрещена в настройках iPhone. Клиенты видят статус и время, но не машину.", systemImage: "location.slash")
+                        .font(Typography.caption)
+                        .foregroundStyle(Theme.danger)
+                }
+                if publisher.waitingCount > 0 {
+                    LabeledContent("Ждут отправки", value: "\(publisher.waitingCount)")
+                    if let problem = publisher.problem {
+                        Text(problem.sellerText).font(Typography.caption).foregroundStyle(Theme.danger)
+                    }
+                }
+            }
+        } header: {
+            Text("Отслеживание для клиентов")
+        } footer: {
+            if case .success = model.keys {
+                Text("Машину видят только клиенты с заказом в пути и только пока идёт маршрут. После доставки точка стирается сразу, заказ через выбранный срок.")
+            }
         }
     }
 

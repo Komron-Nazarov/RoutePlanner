@@ -18,6 +18,7 @@ struct OrderScreen: View {
     @State private var isRefunding = false
     @State private var isDelivering = false
     @State private var isDeleted = false
+    @State private var watched: TrackingCode?
 
     var body: some View {
         if isDeleted { Color.clear } else { form }
@@ -40,7 +41,10 @@ struct OrderScreen: View {
                             for stop in order.stops where stop.finishedAt == nil {
                                 (stop.longitude, stop.latitude) = (point.longitude, point.latitude)
                             }
-                            Task { await dispatcher.refreshLegs() }
+                            Task {
+                                await dispatcher.refreshLegs()
+                                dispatcher.announce()
+                            }
                         }
                     } label: {
                         PointLabel(isSet: order.point != nil)
@@ -57,6 +61,9 @@ struct OrderScreen: View {
                     LabeledContent("Сумма", value: order.amount.text + " сомони")
                 }
             }
+            if let code = order.trackingCode.flatMap({ TrackingCode($0) }), let publisher = dispatcher.publisher, publisher.isOn {
+                tracking(code, publisher)
+            }
             Section { actions }
             Section {
                 Button("Удалить заказ и данные клиента", systemImage: "trash", role: .destructive) { isDeleting = true }
@@ -65,6 +72,9 @@ struct OrderScreen: View {
         }
         .scrollContentBackground(.hidden)
         .screenBackground()
+        // The sum and the point are changed right in the form.
+        .onDisappear { if !isDeleted { dispatcher.publishTracking() } }
+        .fullScreenCover(item: $watched) { code in ClientEyes(order: order, code: code) }
         .navigationTitle(order.displayName)
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Удалить заказ? Сумма останется в итоге дня.", isPresented: $isDeleting, titleVisibility: .visible) {
@@ -81,6 +91,28 @@ struct OrderScreen: View {
         .confirmationDialog("Как заплатил клиент?", isPresented: $isDelivering, titleVisibility: .visible) {
             Button("Наличными") { Task { await dispatcher.deliverNow(order, paidBy: .cash) } }
             Button("Переводом") { Task { await dispatcher.deliverNow(order, paidBy: .transfer) } }
+        }
+    }
+
+    private func tracking(_ code: TrackingCode, _ publisher: TrackingPublisher) -> some View {
+        Section {
+            ShareLink(item: Messages.tracking(order: order, code: code)) {
+                Label("Поделиться отслеживанием", systemImage: "square.and.arrow.up")
+            }
+            LabeledContent("Код") { Text(code.grouped).monospaced().textSelection(.enabled) }
+            if dispatcher.isDemo {
+                Button("Посмотреть глазами клиента", systemImage: "eye") { watched = code }
+            }
+        } header: {
+            Text("Отслеживание")
+        } footer: {
+            if publisher.isRejected(order.id) {
+                Text("Сервер не принял этот заказ. Клиент его не увидит.").foregroundStyle(Theme.danger)
+            } else if publisher.isDelivered(order.id) {
+                Text("Клиент видит статус, время, сумму и свою точку. Имени и телефона там нет.")
+            } else {
+                Text("Ждёт сеть. Ссылка заработает, когда заказ отправится.")
+            }
         }
     }
 

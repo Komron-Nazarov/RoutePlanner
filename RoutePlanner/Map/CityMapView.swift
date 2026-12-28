@@ -74,8 +74,8 @@ final class CityMapController: NSObject {
     private struct Drive {
         let legID: UUID
         let path: RoadPath
-        let begin: CFTimeInterval
-        let seconds: Double
+        let clock: DriveClock
+        let isGlide: Bool
         var trimmed: CFTimeInterval = 0
         var reported: CFTimeInterval = 0
         var cameraHeading: Double
@@ -238,6 +238,7 @@ final class CityMapController: NSObject {
             vanPoint = nil
             return
         }
+        if let seconds = van.glide, let vanPoint { return glide(van, from: vanPoint, seconds: seconds) }
         vanPoint = start
         if let next = van.path.point(at: min(25, van.path.length / 2)), van.path.length > 1 { vanHeading = start.heading(to: next) }
         guard van.drives else {
@@ -252,8 +253,22 @@ final class CityMapController: NSObject {
         }
         let wait = view?.toss?.isLoading == true && view?.toss?.id != shownToss ? 2.2 : 1.1
         drive = Drive(
-            legID: van.legID, path: van.path, begin: CACurrentMediaTime() + wait,
-            seconds: min(9, max(3.5, van.path.length / 170)), cameraHeading: vanHeading
+            legID: van.legID, path: van.path, clock: DriveClock(length: van.path.length, begin: CACurrentMediaTime() + wait),
+            isGlide: false, cameraHeading: vanHeading
+        )
+        run()
+    }
+
+    private func glide(_ van: CityScene.Van, from point: Coordinate, seconds: Double) {
+        let path = RoadPath([point] + (van.path.points.count > 1 ? Array(van.path.points.dropFirst()) : van.path.points))
+        guard !reduceMotion, seconds > 0, path.length > 1, path.length < 3_000 else {
+            drive = nil
+            vanPoint = path.points.last
+            return
+        }
+        drive = Drive(
+            legID: van.legID, path: path, clock: DriveClock(length: path.length, begin: CACurrentMediaTime(), seconds: seconds),
+            isGlide: true, cameraHeading: vanHeading
         )
         run()
     }
@@ -273,9 +288,9 @@ final class CityMapController: NSObject {
     }
 
     private func move(_ current: inout Drive, _ now: CFTimeInterval) {
-        let part = min(1, max(0, (now - current.begin) / current.seconds))
+        let part = current.clock.part(at: now)
         guard part > 0 else { return }
-        let passed = current.path.length * part * part * (3 - 2 * part)
+        let passed = current.clock.distance(at: now)
         if let point = current.path.point(at: passed) {
             vanPoint = point
             if let ahead = current.path.point(at: min(current.path.length, passed + 14)), ahead.distance(to: point) > 1 {
@@ -285,7 +300,7 @@ final class CityMapController: NSObject {
         current.cameraHeading = turn(current.cameraHeading, to: vanHeading, by: 0.06)
         drawVan()
         if isFollowing { map.setCamera(followCamera(heading: current.cameraHeading), animated: false) }
-        if now - current.trimmed > 0.03, let scene = shownScene {
+        if !current.isGlide, now - current.trimmed > 0.03, let scene = shownScene {
             current.trimmed = now
             drawRoute(scene, passed: passed)
         }
@@ -301,7 +316,7 @@ final class CityMapController: NSObject {
         }
     }
 
-    private var isMoving: Bool { drive.map { CACurrentMediaTime() > $0.begin } ?? false }
+    private var isMoving: Bool { drive.map { CACurrentMediaTime() > $0.clock.begin } ?? false }
 
     private func turn(_ from: Double, to: Double, by part: Double) -> Double {
         let difference = (to - from + 540).truncatingRemainder(dividingBy: 360) - 180
@@ -451,7 +466,6 @@ extension CityMapController: @preconcurrency MLNMapViewDelegate {
         let gestures: MLNCameraChangeReason = [.gesturePan, .gesturePinch, .gestureRotate, .gestureTilt, .gestureZoomIn, .gestureZoomOut]
         guard !reason.isDisjoint(with: gestures) else { return }
         lastMove = nil
-        guard isFollowing else { return }
         isFollowing = false
         view?.onUserMove()
     }

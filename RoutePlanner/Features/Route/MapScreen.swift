@@ -30,6 +30,7 @@ struct MapScreen: View {
     @State private var gates: [UUID: Coordinate] = [:]
     @State private var sheet: Sheet?
     @State private var failure: String?
+    @State private var watched: ShopOrder?
 
     enum Sheet: Identifiable {
         case start, count, receive(Shipment), order(ShopOrder)
@@ -66,6 +67,9 @@ struct MapScreen: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .toolbar(isDriving ? .hidden : .visible, for: .tabBar)
                 .sheet(item: $sheet) { content($0) }
+                .fullScreenCover(item: $watched) { order in
+                    if let code = order.trackingCode.flatMap({ TrackingCode($0) }) { ClientEyes(order: order, code: code) }
+                }
                 .errorAlert($failure)
         }
         .task(id: shipments.compactMap(\.depot)) { await findGates() }
@@ -238,8 +242,17 @@ struct MapScreen: View {
                     isFollowing = true
                     camera = CameraCommand(move: .follow)
                 }
+                if dispatcher.isDemo, let order = nextClient {
+                    mapButton("Глазами клиента", symbol: "eye") { watched = order }
+                }
             }
         }
+    }
+
+    /// The one after the next stop shows more: the queue, the way and the delivery.
+    private var nextClient: ShopOrder? {
+        let clients = day?.ahead.compactMap(\.order).filter { $0.trackingCode != nil } ?? []
+        return clients.dropFirst().first ?? clients.first
     }
 
     private func mapButton(_ title: String, symbol: String, action: @escaping () -> Void) -> some View {

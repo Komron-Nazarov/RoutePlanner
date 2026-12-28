@@ -6,22 +6,27 @@
 //
 
 import SwiftData
+import RasonCore
 import SwiftUI
 
 struct RootView: View {
     @Environment(AppModel.self) private var model
     @Environment(AppSettings.self) private var settings
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showsSplash = true
+    @State private var failure: String?
 
     var body: some View {
         ZStack {
             if let session = model.session {
-                if settings.hasAcceptedTerms {
+                if model.isDemo || settings.role == .seller {
                     MainTabs()
                         .modelContainer(session.container)
                         .environment(session.dispatcher)
                         .id(session.id)
+                } else if settings.role == .client {
+                    ClientHomeScreen()
                 } else {
                     WelcomeScreen()
                 }
@@ -35,12 +40,38 @@ struct RootView: View {
                 SplashView().transition(.opacity)
             }
         }
+        .onOpenURL { url in
+            if let code = TrackingLink.code(from: url) {
+                model.openedCode = code
+            } else {
+                failure = "Ссылка неполная. Скопируйте всё сообщение от магазина и вставьте его в поле для кода."
+            }
+        }
+        .fullScreenCover(item: openedCode) { OpenedOrder(code: $0) }
+        .errorAlert($failure)
+        .onChange(of: scenePhase) { if scenePhase == .active { model.publisher.retryNow() } }
+        .task(id: [settings.shopName, settings.shopPhone, "\(settings.trackingDays)", "\(settings.sharesLocation)"]) {
+            // Waits for the end of typing.
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { model.session?.dispatcher.publishTracking() }
+        }
         .task {
             async let roads: Void = RoadStore.shared.warmUp()
             try? await Task.sleep(for: Motion.splash)
             withAnimation(reduceMotion ? nil : Motion.screen) { showsSplash = false }
             await roads
         }
+    }
+
+    /// Before the first choice the welcome screen offers to open the order itself.
+    private var openedCode: Binding<TrackingCode?> {
+        Binding(
+            get: { model.isDemo || settings.role != nil ? model.openedCode : nil },
+            set: { code in
+                if code == nil, settings.role == .client, !model.isDemo { settings.lastCode = model.openedCode?.text }
+                model.openedCode = code
+            }
+        )
     }
 }
 

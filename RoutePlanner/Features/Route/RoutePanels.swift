@@ -360,10 +360,14 @@ struct StartDaySheet: View {
     let start: (Money) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(Dispatcher.self) private var dispatcher
+    @Environment(AppSettings.self) private var settings
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var float: Money?
 
+    private var asksForLocation: Bool { !dispatcher.isDemo && dispatcher.publisher?.isOn == true }
+
     var body: some View {
+        @Bindable var settings = settings
         NavigationStack {
             VStack(alignment: .leading, spacing: Metrics.spacingM) {
                 Text("Сколько наличных берёшь с собой на размен и оплату карго?")
@@ -372,6 +376,16 @@ struct StartDaySheet: View {
                 MoneyField(title: "Размен", money: $float)
                     .padding(Metrics.spacingL)
                     .background(Theme.surfaceSecondary, in: .rect(cornerRadius: Metrics.radiusM))
+                if asksForLocation {
+                    Toggle(isOn: $settings.sharesLocation) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Показывать клиентам машину").font(Typography.bodyStrong).foregroundStyle(Theme.textPrimary)
+                            Text("iPhone спросит геопозицию. Её видят только клиенты с заказом в пути, до конца маршрута.")
+                                .font(Typography.caption)
+                                .foregroundStyle(Theme.textSecondary)
+                        }
+                    }
+                }
                 Spacer(minLength: 0)
                 Button {
                     dismiss()
@@ -386,7 +400,7 @@ struct StartDaySheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } } }
         }
-        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.height(300), .large])
+        .presentationDetents(textSize.isAccessibilitySize ? [.large] : [.height(asksForLocation ? 410 : 300), .large])
         .presentationBackground(Theme.surface)
         .onAppear { if dispatcher.isDemo { float = Money(somoni: 500) } }
     }

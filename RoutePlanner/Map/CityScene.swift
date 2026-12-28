@@ -35,6 +35,8 @@ struct CityScene: Equatable {
         let path: RoadPath
         let boxes: Int
         let drives: Bool
+        /// Seconds between two reported positions. Then the van goes on from where it is, without a pause.
+        var glide: Double?
     }
 
     var pins: [Pin] = []
